@@ -1,8 +1,11 @@
-# Z Deck
+<p align="center"><img src="build/icon.png" width="128" height="128" alt="Ícone do Z Deck"></p>
+<h1 align="center">Z Deck</h1>
 
-App gratuito para Windows que cuida das suas contas do **[PokeIdle](https://pokeidle.io)** num lugar só: até 4 contas lado a lado, as lives oficiais da Twitch e da Kick juntando pontos, os bônus do jogo renovados sozinhos, ferramentas de cálculo e avisos no computador e no Discord.
+<p align="center">App gratuito para Windows que cuida das suas contas do <b><a href="https://pokeidle.io">PokeIdle</a></b> num lugar só: até 4 contas lado a lado, as lives oficiais da Twitch e da Kick juntando pontos, os bônus do jogo renovados sozinhos, ferramentas de cálculo e avisos no computador e no Discord.</p>
 
-**[▶ Ver o vídeo de apresentação](https://github.com/dgomes04/z-deck/releases/download/v2.1.0/z-deck-apresentacao.mp4)** (40 segundos)
+<p align="center"><b><a href="https://github.com/dgomes04/z-deck/releases/latest">Baixar para Windows</a></b> · <a href="https://github.com/dgomes04/z-deck/releases/download/v2.1.0/z-deck-apresentacao.mp4">Baixar o vídeo com som</a></p>
+
+<p align="center"><img src="docs/midia/apresentacao.webp" width="960" alt="Apresentação do Z Deck: as contas lado a lado, os pontos das lives virando XP, o Precificador e o Simulador de PvP"></p>
 
 > Projeto da comunidade, **sem ligação** com o PokeIdle, a Twitch, a Kick ou a Nintendo/The Pokémon Company. Automatizar pode ir contra as regras desses sites e do jogo. Use por sua conta e risco.
 
