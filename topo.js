@@ -5,6 +5,7 @@ const PIX = '';
 
 // ---------- novidades ----------
 const NOVIDADES = [
+  ['2.1.0', 'Dezembro de 2026', ['Precificador novo: mostra sozinho por quanto anunciar cada Pokémon', 'O resgate automático usa o preço de cada canal e renova o XP mais cedo', 'Atividade mais limpa: esperar por pontos ocupa uma linha só, e dá para limpar a lista', 'Contas no modo leve não são mais levadas para a hunt errada', 'O medidor de memória abre a lista do que está gastando', 'Lista de lives mais simples', 'A janela abre onde você deixou']],
   ['2.0.1', 'Dezembro de 2026', ['A tela do baú da Kick agora fecha sozinha e não impede mais o resgate', 'Ao sair do modo leve, as contas não ficam mais presas no Ultra economia', 'Simulador de PvP mais certeiro: usa a posição real de quem você já enfrentou']],
   ['2.0.0', 'Dezembro de 2026', ['Visual novo', 'Simulador de PvP novo, que também sugere mudanças para o seu time', 'Lives oficiais do jogo, sem cadastrar canais', 'Avisos na sua DM do Discord: é só autorizar, sem token', 'Relatório com os dias anteriores', 'Lives gastam menos memória com o app aberto por muito tempo', 'Menos avisos repetidos quando uma live trava', 'Ferramentas dentro do app e um Comparar novo', 'Ctrl K para achar qualquer coisa']],
 ];

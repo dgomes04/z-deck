@@ -2,6 +2,8 @@
 
 App gratuito para Windows que cuida das suas contas do **[PokeIdle](https://pokeidle.io)** num lugar só: até 4 contas lado a lado, as lives oficiais da Twitch e da Kick juntando pontos, os bônus do jogo renovados sozinhos, ferramentas de cálculo e avisos no computador e no Discord.
 
+**[▶ Ver o vídeo de apresentação](https://github.com/dgomes04/z-deck/releases/download/v2.1.0/z-deck-apresentacao.mp4)** (40 segundos)
+
 > Projeto da comunidade, **sem ligação** com o PokeIdle, a Twitch, a Kick ou a Nintendo/The Pokémon Company. Automatizar pode ir contra as regras desses sites e do jogo. Use por sua conta e risco.
 
 ## Baixar e instalar
