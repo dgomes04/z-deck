@@ -291,8 +291,20 @@ async function readBoosts(manual = false) {
   return !!r;
 }
 
-// tenta resgatar numa página de canal já carregada. Retorna 'done' (resgatou ou você cancelou) ou 'skip' (tenta outro)
-async function redeemOn(wv, channel, p, k, where) {
+// a mesma falha no mesmo canal aparece uma vez só (volta a avisar depois de 12 h ou de um resgate)
+const ditos = new Map();
+function umaVez(p, k, msg, cor = 'err') { const id = `${p}:${k}|${msg.replace(/(?<![\p{L}\d_])[\d.,:]+/gu, '#')}`; if (Date.now() - (ditos.get(id) || 0) < 12 * 3600e3) return; ditos.set(id, Date.now()); blog(msg, cor, 'boost'); }
+const esqueceDitos = (p, k) => { for (const id of ditos.keys()) if (id.startsWith(`${p}:${k}|`)) ditos.delete(id); };
+
+// lê o saldo antes de abrir a recompensa. Página ainda carregando (ou deslogada) não mostra saldo: devolve null
+const SALDO_ESPERA = 10e3, SEM_SALDO_MAX = 3, semSaldo = {};
+async function saldoAgora(wv, p) {
+  for (const fim = Date.now() + SALDO_ESPERA; ;) { const b = await runJa(wv, pageReadPoints, p, 8e3).catch(() => null); if (b != null || Date.now() >= fim) return b; await sleep(1500); }
+}
+
+// tenta resgatar numa página de canal já carregada. Retorna 'done' (resgatou ou você cancelou) ou 'skip' (tenta outro).
+// v junta o que foi visto na rodada: { saldos: [{ c, s }], erro }
+async function redeemOn(wv, channel, p, k, where, v) {
   const b = BOOSTS[k], ch = channel.name;
   let r;
   // a recompensa de 1h e os pacotes (alguns canais só têm os pacotes de 3h, 5h e 10h)
@@ -303,7 +315,13 @@ async function redeemOn(wv, channel, p, k, where) {
   if (r.error) {
     // canal travou esse boost (espera, limite por live…): deixa ele de lado por 30 min só pra esse boost
     if (r.travado) travados[p + ':' + k + ':' + key(channel)] = Date.now() + CHANNEL_BLOCK;
-    blog(`${ch} (${platName(p)}${where}): ${r.error}${r.balance != null ? ` · saldo ${r.balance}` : ''}${r.travado ? ' · tento de novo em 30 min' : ''}`, 'err');
+    if (/^poucos pontos/.test(r.error)) { // faltar ponto não é erro: vai para a linha da espera
+      if (r.balance != null) v.saldos.push({ c: ch, s: r.balance });
+      if (/pacotes/.test(r.error)) travados[p + ':' + k + ':' + key(channel)] = Date.now() + CHANNEL_BLOCK; // só vende pacotes maiores
+      return 'skip';
+    }
+    v.erro++;
+    umaVez(p, k, `${ch} (${platName(p)}${where}): ${r.error}${r.balance != null ? ` · saldo ${r.balance}` : ''}${r.travado ? ' · tento de novo em 30 min' : ''}`);
     return 'skip';
   }
   const horas = r.horas || 1, custo = r.custo || b.cost, reserva = Number(cfg.settings.boost.reserva) || 0;
@@ -315,9 +333,9 @@ async function redeemOn(wv, channel, p, k, where) {
   const text = `Resgatar ${b.label} ${horas}h (${custo} pontos) no canal ${ch} da ${platName(p)}${where}? Saldo: ${r.balance ?? '?'}`;
   const ok = cfg.settings.boost.confirm ? await askConfirm(text) : true;
   const res = await runJa(wv, pageCommit, ok).catch(() => ({ clicked: false, motivo: 'a página não respondeu' }));
-  if (!ok) { blog(`Resgate de ${b.label} em ${ch} cancelado.`); attempts[p + ':' + k] = { at: Date.now(), channelKey: null }; return 'done'; }
+  if (!ok) { umaVez(p, k, `Resgate de ${b.label} em ${ch} cancelado.`, ''); attempts[p + ':' + k] = { at: Date.now(), channelKey: null }; return 'done'; }
   if (res.clicked) {
-    blog(`Resgatei ${b.label} ${horas}h em ${ch} (${platName(p)}${where}) por ${custo} pontos. Conferindo no PokeIdle…`, 'ok');
+    esqueceDitos(p, k); bonusResgatado(p, k, { canal: ch, horas, custo });
     avisar('bonus', 'Bônus resgatado', `${b.label} ${horas}h em ${ch} (${platName(p)}) por ${custo} pontos.`, { everyMin: 0 });
     if (window.statsBoost) statsBoost(b.label, ch, p, custo);
     attempts[p + ':' + k] = { at: Date.now(), channelKey: key(channel), channel: ch };
@@ -326,22 +344,34 @@ async function redeemOn(wv, channel, p, k, where) {
   }
   const recusou = /o site respondeu/.test(res.motivo); // o clique saiu e o site recusou: dá um tempo nesse canal
   if (recusou) travados[p + ':' + k + ':' + key(channel)] = Date.now() + CHANNEL_BLOCK;
-  blog(`Não consegui resgatar em ${ch}${res.motivo ? ': ' + res.motivo : ''}. ${recusou ? 'Tento de novo em 30 min.' : 'Nenhum ponto foi gasto.'}`, 'err');
+  v.erro++;
+  umaVez(p, k, `Não consegui resgatar em ${ch}${res.motivo ? ': ' + res.motivo : ''}. ${recusou ? 'Tento de novo em 30 min.' : 'Nenhum ponto foi gasto.'}`);
   return 'skip';
 }
 
 async function tryRedeem(p, k) {
-  const b = BOOSTS[k];
+  const b = BOOSTS[k], reserva = Number(cfg.settings.boost.reserva) || 0, alvo = b.cost + reserva, v = { saldos: [], erro: 0 };
   // 1º: as lives abertas na grade
-  const cands = slots[p].filter(s => s.channel && s.wv && livre(p, k, s.channel));
-  for (const s of cands) if (await redeemOn(s.wv, s.channel, p, k, '') === 'done') return;
+  const abertas = slots[p].filter(s => s.channel && s.wv), cands = abertas.filter(s => livre(p, k, s.channel)); let carregando = false;
+  for (const s of cands) {
+    const id = key(s.channel), saldo = await saldoAgora(s.wv, p);
+    if (saldo == null) { // tenta de novo na próxima, em silêncio; se continuar, vai pelo outro jeito, que diz o motivo
+      semSaldo[id] = (semSaldo[id] || 0) + 1; if (semSaldo[id] < SEM_SALDO_MAX) { carregando = true; continue; }
+    } else {
+      delete semSaldo[id]; v.saldos.push({ c: s.channel.name, s: saldo }); if (window.setPoints) { setPoints(s.channel, saldo); save(); }
+      if (saldo < alvo) continue;
+    }
+    if (await redeemOn(s.wv, s.channel, p, k, '', v) === 'done') return;
+  }
   // 2º: qualquer outro canal da lista com saldo suficiente (mesmo offline), numa aba escondida
-  if (await tryRedeemElsewhere(p, k)) return;
-  blog(`${b.label} acabou na ${platName(p)} e nenhum canal conseguiu resgatar.`, 'err');
-  avisar('bonus', 'Bônus sem pontos', `${b.label} acabou na ${platName(p)} e nenhum canal tem pontos suficientes (${b.cost}).`, { key: 'nopts:' + p + k, everyMin: 60, cor: 'err' });
+  if (await tryRedeemElsewhere(p, k, v)) return;
+  if (carregando && !v.erro && !v.saldos.length) return; // as páginas ainda não mostraram nada: não dá para dizer que faltam pontos
+  const motivo = v.erro ? 'canal' : v.saldos.length ? 'pontos' : abertas.length ? 'descanso' : 'live';
+  if (!esperar(p, k, { motivo, saldos: v.saldos, alvo, reserva })) return; // já estava esperando: a linha foi atualizada, sem outro aviso
+  avisar('bonus', motivo === 'pontos' ? 'Bônus sem pontos' : 'Bônus sem renovar', `${b.label} acabou na ${platName(p)} e ${motivo === 'pontos' ? `nenhum canal tem pontos suficientes (${alvo})` : 'nenhum canal conseguiu renovar'}. Continuo tentando.`, { key: 'nopts:' + p + k, everyMin: 60, cor: 'err' });
 }
 
-async function tryRedeemElsewhere(p, k) {
+async function tryRedeemElsewhere(p, k, v) {
   const b = BOOSTS[k];
   const open = new Set(slots[p].filter(s => s.channel).map(s => key(s.channel)));
   const cands = cfg.channels
@@ -351,7 +381,6 @@ async function tryRedeemElsewhere(p, k) {
     .sort((x, y) => y.bal - x.bal)
     .slice(0, 5);
   if (!cands.length) return false;
-  blog(`Sem pontos nas lives abertas. Tentando em ${cands.map(x => x.c.name).join(', ')}…`);
   const wv = makeScanner('redeemHidden');
   try {
     await new Promise(r => { wv.addEventListener('dom-ready', r, { once: true }); wv.src = 'about:blank'; });
@@ -363,13 +392,24 @@ async function tryRedeemElsewhere(p, k) {
         await sleep(1500);
         ready = await runJa(wv, pageReadPoints, p, 8e3).catch(() => null);
       }
-      if (ready == null) { blog(`${c.name} (${platName(p)}): a página não carregou o saldo.`, 'err'); continue; }
-      if (await redeemOn(wv, c, p, k, ', aba escondida') === 'done') return true;
+      if (ready == null) { v.erro++; umaVez(p, k, `${c.name} (${platName(p)}): a página não carregou o saldo.`); continue; }
+      if (await redeemOn(wv, c, p, k, ', aba escondida', v) === 'done') return true;
     }
     return false;
   } finally {
     document.getElementById('redeemHidden')?.remove();
   }
+}
+
+// fecha as esperas de bônus que voltaram por fora ou que você desligou
+const naOutland = () => !!tileInfo[cfg.settings.pokeMain]?.outland;
+function reverEsperas() {
+  esperasRever((p, k) => {
+    if (!autoDe(p) || !cfg.settings.boost[k]) return 'desligado';
+    const list = boostState[p]; if (!Array.isArray(list)) return null; // a conta principal ainda não carregou
+    if (list.find(x => typeOf(x.name) === k && parseTime(x.time) > RENOVAR)) return 'ativo';
+    return k !== 'xp' && naOutland() ? 'outland' : null;
+  });
 }
 
 let outlandAvisado = false;
@@ -380,6 +420,7 @@ async function boostCycle(manual = false) {
   $('bCheck').disabled = true;
   try {
     await readBoosts(manual);
+    reverEsperas();
     const s = cfg.settings.boost;
     for (const p of ['twitch', 'kick']) {
       const list = boostState[p];
@@ -390,22 +431,22 @@ async function boostCycle(manual = false) {
         if (!a || !a.channelKey) continue;
         // conta como resgatado só se passou dos 15 min (o resgate soma ao tempo que ainda restava)
         const active = list.find(x => typeOf(x.name) === k && parseTime(x.time) > RENOVAR);
-        if (active) { blog(`${BOOSTS[k].label} na ${platName(p)} ativo: ${active.time}.`, 'ok'); delete attempts[p + ':' + k]; }
+        if (active) { if (!bonusConferido(p, k, true)) blog(`${BOOSTS[k].label} na ${platName(p)} ativo: ${active.time}.`, 'ok'); delete attempts[p + ':' + k]; }
         else if (Date.now() - a.at > ATTEMPT_WAIT) {
-          blog(`O resgate em ${a.channel} não apareceu no PokeIdle. Pausando esse canal por 30 min.`, 'err');
+          if (!bonusConferido(p, k, false)) blog(`O resgate em ${a.channel} não apareceu no PokeIdle. Pausando esse canal por 30 min.`, 'err');
           blocked[a.channelKey] = Date.now() + CHANNEL_BLOCK;
           delete attempts[p + ':' + k];
         }
       }
       if (!autoDe(p)) continue;
       // na Outland não rola shiny e os drops não dependem de captura: Shiny e Captura seriam pontos jogados fora
-      const naOutland = !!tileInfo[cfg.settings.pokeMain]?.outland;
-      if (naOutland && !outlandAvisado) { outlandAvisado = true; blog('Principal na Outland: pulando Shiny Boost e Captura (lá eles não rendem nada). Só o XP continua.', '', 'boost'); }
-      if (!naOutland) outlandAvisado = false;
+      const outland = naOutland();
+      if (outland && !outlandAvisado) { outlandAvisado = true; blog('Principal na Outland: pulando Shiny Boost e Captura (lá eles não rendem nada). Só o XP continua.', '', 'boost'); }
+      if (!outland) outlandAvisado = false;
       // acabados e marcados, do mais barato pro mais caro
       const expired = Object.keys(BOOSTS)
         .filter(k => s[k] && !list.find(x => typeOf(x.name) === k && parseTime(x.time) > RENOVAR)) // acabou ou faltam 15 min
-        .filter(k => !(naOutland && (k === 'lure' || k === 'capture')))
+        .filter(k => !(outland && (k === 'lure' || k === 'capture')))
         .filter(k => !(attempts[p + ':' + k] && Date.now() - attempts[p + ':' + k].at < ATTEMPT_WAIT))
         .sort((a, b) => BOOSTS[a].cost - BOOSTS[b].cost);
       if (expired.length) await tryRedeem(p, expired[0]); // um por rodada
@@ -1051,6 +1092,6 @@ function addPokeAccount() {
   renderBoostTable();
   setTimeout(() => boostCycle(), 45e3); // espera o jogo e as lives carregarem
   // com o resgate desligado, só lê os tempos que o jogo já mandou (não abre nada nem gasta pontos)
-  boostTimer = setInterval(() => { if (PLATFORMS.some(autoDe)) boostCycle(); else if (!boostBusy) readBoosts(); }, CHECK_MIN * 60e3);
+  boostTimer = setInterval(() => { if (PLATFORMS.some(autoDe)) boostCycle(); else if (!boostBusy) { reverEsperas(); readBoosts(); } }, CHECK_MIN * 60e3);
   setTimeout(() => { if (!PLATFORMS.some(autoDe)) readBoosts(); }, 45e3);
 })();

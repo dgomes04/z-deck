@@ -145,7 +145,8 @@ async function resgatarEscolhido() {
     setPoints(me.c, me.saldo);
     me.feito = { i: me.sel, nome, custo: r.cost }; me.sel = null; me.fase = me.saiu ? 'lista' : 'duvida';
     if (me.saiu) {
-      blog(`Resgatei ${nome} em ${me.c.name} (${platName(p)}) por ${fmt(r.cost)} pontos.`, 'ok', 'boost');
+      if (tipo) { esqueceDitos(p, tipo); bonusResgatado(p, tipo, { canal: me.c.name, horas: +(/\((\d+)h\)/.exec(r.title)?.[1] || 1), custo: r.cost, conferido: true }); }
+      else blog(`Resgatei ${nome} em ${me.c.name} (${platName(p)}) por ${fmt(r.cost)} pontos.`, 'ok', 'boost');
       statsBoost(nome, me.c.name, p, r.cost, true);
     } else blog(`Cliquei em resgatar ${nome} em ${me.c.name} (${platName(p)}), mas o saldo ainda não mudou.`, '', 'boost');
     save(); renderList();

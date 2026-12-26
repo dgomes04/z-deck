@@ -46,6 +46,7 @@ async function lerLog() {
     if (x.k && TIPOS[x.k]) return x;
     const [tit, msg] = partes(x.msg); return { t: x.t, k: tipoDoTexto(x.msg, x.tipo), tit, msg, cor: x.cor }; // formato da 1.3.0
   }));
+  esperasAntigas(); juntarEsperas(); conferenciasPerdidas();
   logLido = true; guardarLog(); renderLog();
 }
 
@@ -75,6 +76,7 @@ function pintarLog() {
     const novo = [x]; grupos.set(k, novo); dias.at(-1).l.push(novo);
   }
   const linha = (g) => {
+    if (g[0].esp) return linhaEspera(g[0], hora);
     const x = g[0], T = TIPOS[x.k], id = `${x.t}-${x.k}`, tits = [...new Set(g.map(y => y.tit).filter(Boolean))], cls = x.k === 'shiny' || x.k === 'drop' ? 'dest' : x.cor === 'err' ? 'err' : '';
     return `<div class="atv" data-k="${id}"><div class="li"><span class="icq ${cls}" title="${T.n}">${ic(T.ic)}</span><span class="gr">${tits.length ? `<b>${tits.length > 1 ? `${tits.length} ${T.g === 'farming' ? 'canais' : 'contas'}` : escHub(tits[0])}</b> ` : ''}${escHub(x.msg)}</span>${g.length > 1 ? `<button class="bt" data-rep="${id}" aria-expanded="${logAbertos.has(id)}">${g.length} vezes</button>` : ''}<time class="mu sm num">${hora(x.t)}</time></div>${g.length > 1 ? `<div class="rep ${logAbertos.has(id) ? 'ab' : ''}"><div>${logAbertos.has(id) ? g.slice(0, 40).map(y => `<p class="sm mu"><span class="num">${hora(y.t)}</span> ${escHub(y.tit)}${y.tit ? ': ' : ''}${escHub(y.msg)}</p>`).join('') + (g.length > 40 ? `<p class="sm mu">e mais ${g.length - 40}</p>` : '') : ''}</div></div>` : ''}</div>`;
   };
@@ -105,7 +107,7 @@ function limparLog(q) {
 function desfazerLimpar() { // os avisos que chegaram depois continuam
   if (!logApagados) return;
   const l = [...logApagados, ...logItens].sort((a, b) => a.t - b.t);
-  clearTimeout(logDesfazer); logApagados = null; logItens.length = 0; logItens.push(...l); guardarLog();
+  clearTimeout(logDesfazer); logApagados = null; logItens.length = 0; logItens.push(...l); juntarEsperas(); guardarLog();
   $('atvDesf').hidden = true; pintarLog();
 }
 function setupLogFilter() {

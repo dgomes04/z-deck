@@ -127,7 +127,7 @@ function farmInit() {
     s.boost.plat ||= { twitch: !!s.boost.auto, kick: !!s.boost.auto };
     s.boost.plat[farmPlat()] = $('farmBoost').checked; s.boost.auto = s.boost.plat.twitch || s.boost.plat.kick; save();
     blog(`${platName(farmPlat())}: conferência e resgate automático de bônus ${$('farmBoost').checked ? 'ligados' : 'desligados'}.`, '', 'boost');
-    if ($('farmBoost').checked) boostCycle();
+    if ($('farmBoost').checked) boostCycle(); else reverEsperas();
   };
   $('farmReserva').onchange = () => { s.boost.reserva = +$('farmReserva').value; save(); };
   $('farmVarrer').checked = s.varrer !== false;

@@ -6,9 +6,10 @@ async function abrir({ itens, ocultos = ['bau', 'aovivo'], lido = true }) {
   const el = () => { const f = {}; return { dataset: {}, hidden: true, innerHTML: '', textContent: '', querySelector: (s) => (f[s] ||= el()) }; };
   const c = { console, Set, Map, Date, Promise, Object, String, Math, cfg: { settings: { atvOcultos: ocultos } }, fmt: String, ic: () => '', escHub: String, save() {}, avisar() {}, pintar: (e, h) => { e.innerHTML = h; }, requestAnimationFrame: (f) => f(),
     $: (i) => (els[i] ||= el()), document: { body: { dataset: { tela: 'atividade' } }, hidden: false }, addEventListener() {}, setTimeout: (f, ms) => { const t = { f, ms }; espera.push(t); return t; }, clearTimeout: (t) => { const i = espera.indexOf(t); if (i >= 0) espera.splice(i, 1); },
+    BOOSTS: { xp: { label: 'XP', cost: 300 } }, platName: (p) => p === 'twitch' ? 'Twitch' : 'Kick',
     api: { historicoLer: async () => itens, historicoGravar: async (l) => { gravado = JSON.parse(JSON.stringify(l)); } } };
   c.window = c;
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'atividade.js'), 'utf8') + '\nwindow.T={limparLog,desfazerLimpar,pintarLimpar,setupLogFilter,ativ,lerLog,logItens,aba:(g)=>{atvGrupo=g;}};', c);
+  vm.runInNewContext(['atividade.js', 'espera.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n') + '\nwindow.T={limparLog,desfazerLimpar,pintarLimpar,setupLogFilter,ativ,lerLog,logItens,aba:(g)=>{atvGrupo=g;}};', c);
   c.T.setupLogFilter(); if (lido) await c.T.lerLog();
   return { ...c.T, els, msgs: () => c.T.logItens.map((x) => x.msg).join(), disco: () => gravado && gravado.map((x) => x.msg).join(), passa: () => espera.splice(0).forEach((t) => t.f()), menu: () => { c.T.pintarLimpar(); return els.atvLimparOps.innerHTML; } };
 }
