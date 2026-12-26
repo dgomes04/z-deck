@@ -1,6 +1,6 @@
 // Espera por pontos na Atividade: cada bônus que não pôde ser renovado ocupa uma linha só, que se atualiza no lugar até
 // renovar. Fica num item comum da lista, com o campo esp: { id: 'kick:xp', desde, alvo, reserva, canais: { nome: saldo },
-// precos: { nome: de quanto precisa }, hist: [{ t, c, s }], fim, sub }. (docs/plano-testes-espera-pontos.md)
+// precos: { nome: de quanto precisa }, hist: [{ t, c, s }], fim, sub }. (docs/testes/espera-pontos.md)
 const ESP_HIST = 300, ESP_FOLGA = 3 * 3600e3;
 const espTit = (p, k) => `${BOOSTS[k].label} na ${platName(p)}`;
 const espAberta = (id) => logItens.find(x => x.esp && x.esp.id === id && !x.esp.fim);

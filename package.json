@@ -8,7 +8,7 @@
     "type": "git",
     "url": "https://github.com/dgomes04/z-deck.git"
   },
-  "main": "main.js",
+  "main": "src/principal/main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis",
@@ -20,12 +20,8 @@
     "productName": "Z Deck",
     "icon": "build/icon.png",
     "files": [
-      "*.js",
-      "*.html",
-      "*.css",
+      "src/**/*",
       "anterior.json",
-      "ferramentas/**/*",
-      "fontes/**/*",
       "build/icon.png",
       "build/discord.png",
       "node_modules/**/*"

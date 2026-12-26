@@ -67,6 +67,19 @@ npm start          # abre o app
 npm run dist       # gera o instalador em dist/
 ```
 
+### Pastas
+
+| Pasta | O que tem |
+| --- | --- |
+| `src/principal` | O processo principal do Electron: janela, Discord, extensões e medidor |
+| `src/pontes` | A ligação entre as páginas e o app (preloads) |
+| `src/app` | A janela do Z Deck: `base`, `contas`, `lives`, `historico`, `dados` e `ajustes` |
+| `src/ferramentas` | Simulador de PvP, Precificador, Calculadora de poder e Comparar |
+| `src/relatorio` | A janelinha do relatório |
+| `servico` | O serviço que entrega os avisos na DM do Discord |
+| `scripts` | Atalhos para abrir pelo código e o gerador do catálogo |
+| `testes`, `docs/testes` | Os testes (`npm test` e `npm run test:telas`) e os planos de cada função |
+
 ## Avisos
 
 - A Twitch e a Kick podem não gostar de pontos farmados com várias contas no mesmo IP.
@@ -75,4 +88,4 @@ npm run dist       # gera o instalador em dist/
 
 ## Licença
 
-[MIT](LICENSE). A fonte [Inter](https://rsms.me/inter/) vem em `fontes/`, sob a SIL Open Font License.
+[MIT](LICENSE). A fonte [Inter](https://rsms.me/inter/) vem em `src/fontes/`, sob a SIL Open Font License.

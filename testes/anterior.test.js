@@ -1,5 +1,5 @@
 // Troca de identificação sem perder dados. Rodar: node testes/anterior.test.js
-const fs = require('fs'), os = require('os'), path = require('path'), { lerAnterior, pastaDeDados, iniciosAntigos } = require('../anterior.js');
+const fs = require('fs'), os = require('os'), path = require('path'), { lerAnterior, pastaDeDados, iniciosAntigos } = require('../src/principal/anterior.js');
 const T = {}, base = () => fs.mkdtempSync(path.join(os.tmpdir(), 'zdeck-ant-')), cria = (b, p, arqs) => { for (const [f, v] of Object.entries(arqs)) { const a = path.join(b, p, f); fs.mkdirSync(path.dirname(a), { recursive: true }); fs.writeFileSync(a, v); } }, le = (...p) => { try { return fs.readFileSync(path.join(...p), 'utf8'); } catch { return null; } };
 T['primeira instalação: pasta nova, sem criar nem mexer em nada'] = () => { const b = base(), r = pastaDeDados(b, 'novo', 'velho'); return r === path.join(b, 'novo') && !fs.readdirSync(b).length; };
 T['quem já usava: a pasta inteira vem junto'] = () => { const b = base(); cria(b, 'velho', { 'config.json': '1', 'Partitions/poke/Cookies': 'login', 'Local State': 'chave' }); const r = pastaDeDados(b, 'novo', 'velho'); return r === path.join(b, 'novo') && le(r, 'Partitions/poke/Cookies') === 'login' && le(r, 'Local State') === 'chave' && !fs.existsSync(path.join(b, 'velho')); };

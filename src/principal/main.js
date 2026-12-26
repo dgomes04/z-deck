@@ -2,8 +2,10 @@ const { app, BrowserWindow, ipcMain, net, session, webContents, shell, Tray, Men
 const path = require('path');
 const fs = require('fs');
 
+const RAIZ = path.join(__dirname, '..', '..'), SRC = path.join(RAIZ, 'src'); // raiz do projeto (ou do app instalado) e o código
+
 // mantém a mesma pasta de dados (logins, config) tanto rodando pelo atalho quanto instalado
-const { lerAnterior, pastaDeDados, iniciosAntigos } = require('./anterior.js'), ANTERIOR = lerAnterior(__dirname);
+const { lerAnterior, pastaDeDados, iniciosAntigos } = require('./anterior.js'), ANTERIOR = lerAnterior(RAIZ);
 app.setPath('userData', process.env.PL_USERDATA || pastaDeDados(app.getPath('appData'), 'z-deck', ANTERIOR.pasta)); // PL_USERDATA: pasta separada pros testes
 const APP_ID = 'com.zdeck.app', TESTING = !!(process.env.PL_DEBUG_PORT || process.env.PL_SHOT);
 // lives do mesmo site dividem um processo só (cada uma no seu repetia o site inteiro na memória). Contas do jogo têm partição própria e seguem separadas
@@ -139,7 +141,7 @@ async function enableSnipe(partition) {
     return { ok: true, version: ext.version, loadedNow: true };
   } catch (e) { return { error: 'não consegui carregar o Rotom Sniper: ' + e.message }; }
 }
-ipcMain.handle('fonte', () => { try { return fs.readFileSync(path.join(__dirname, 'fontes', 'inter.woff2')).toString('base64'); } catch { return null; } });
+ipcMain.handle('fonte', () => { try { return fs.readFileSync(path.join(SRC, 'fontes', 'inter.woff2')).toString('base64'); } catch { return null; } });
 // ícone da própria extensão, lido da instalação do navegador (não vem no app)
 ipcMain.handle('rotom:icone', () => extensoes.icone('rotom'));
 // conta fechada: limpa só o cache de arquivos. Cookies e armazenamento (login, contadores) não são tocados.
@@ -164,7 +166,7 @@ ipcMain.handle('snipe:open', async (_e, { partition, name }) => {
   if (w && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); return r; }
   w = new BrowserWindow({
     width: 1160, height: 760, title: 'Rotom Sniper · ' + name, autoHideMenuBar: true,
-    icon: path.join(__dirname, 'build', 'icon.png'), backgroundColor: '#0e1322',
+    icon: path.join(RAIZ, 'build', 'icon.png'), backgroundColor: '#0e1322',
     webPreferences: { partition },
   });
   w.on('page-title-updated', (ev) => ev.preventDefault()); // mantém o nome da conta no título
@@ -174,7 +176,7 @@ ipcMain.handle('snipe:open', async (_e, { partition, name }) => {
   return r;
 });
 
-const urlDe = (arq) => 'file:///' + path.join(__dirname, arq).replace(/\\/g, '/');
+const urlDe = (arq) => 'file:///' + path.join(SRC, 'pontes', arq).replace(/\\/g, '/');
 ipcMain.handle('paths', () => ({ pokePreload: urlDe('poke-preload.js'), ferrPreload: urlDe('ferramentas-preload.js') }));
 
 app.whenReady().then(async () => {
@@ -185,7 +187,7 @@ app.whenReady().then(async () => {
   setTimeout(() => extensoes.atualizar(), 90e3); setInterval(() => extensoes.atualizar(), 24 * 3600e3);
   // contas com o snipe ligado: a extensão tem que estar carregada antes do jogo abrir
   for (const a of loadConfig().settings?.pokeAccounts || []) if (a.snipe) await enableSnipe('persist:' + a.id);
-  const iconPath = path.join(__dirname, 'build', 'icon.png');
+  const iconPath = path.join(RAIZ, 'build', 'icon.png');
   const startHidden = process.argv.includes('--hidden'); // aberto junto com o Windows: começa na bandeja
   const J = require('./janela.js'), JANELA_ARQ = path.join(app.getPath('userData'), 'janela.json'), { screen } = require('electron');
   let guardada = null; try { guardada = JSON.parse(fs.readFileSync(JANELA_ARQ, 'utf8')); } catch { /* primeira vez */ }
@@ -193,7 +195,7 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({
     ...lugar, minWidth: J.MIN.width, minHeight: J.MIN.height, backgroundColor: '#0e1322', title: 'Z Deck', icon: iconPath, show: !startHidden,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(SRC, 'pontes', 'preload.js'),
       webviewTag: true, backgroundThrottling: false, contextIsolation: true,
     },
   });
@@ -206,8 +208,8 @@ app.whenReady().then(async () => {
   }, 600); };
   for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) win.on(ev, guardaJanela);
   // aberto pela pasta, a identificação é outra: senão o Windows misturaria com o Z Deck instalado na barra de tarefas
-  if (!app.isPackaged) win.setAppDetails({ appId: 'com.zdeck.pasta', appIconPath: path.join(__dirname, 'build', 'icon.ico'), appIconIndex: 0,
-    relaunchCommand: `wscript.exe "${path.join(__dirname, 'Abrir Z Deck.vbs')}"`, relaunchDisplayName: 'Z Deck' });
+  if (!app.isPackaged) win.setAppDetails({ appId: 'com.zdeck.pasta', appIconPath: path.join(RAIZ, 'build', 'icon.ico'), appIconIndex: 0,
+    relaunchCommand: `wscript.exe "${path.join(RAIZ, 'scripts', 'Abrir Z Deck.vbs')}"`, relaunchDisplayName: 'Z Deck' });
   setupTray(win, iconPath);
   mainWin = win;
   if (!app.isPackaged && process.env.PL_MEDIR) require(process.env.PL_MEDIR); // medição de desempenho, só rodando pela pasta
@@ -226,7 +228,7 @@ app.whenReady().then(async () => {
   const query = {};
   if (TESTING) query.test = '1';
   if (process.env.PL_NOPOKE) query.nopoke = '1';
-  win.loadFile('index.html', Object.keys(query).length ? { query } : undefined);
+  win.loadFile(path.join(SRC, 'app', 'index.html'), Object.keys(query).length ? { query } : undefined);
   // modo de teste: só com PL_DEBUG_PORT definido, e só aceita conexões do próprio PC
   if (process.env.PL_DEBUG_PORT) {
     require('http').createServer((req, res) => {
@@ -289,7 +291,7 @@ ipcMain.handle('voto:janela', (_e, { conta, url, nome }) => {
   if (w && !w.isDestroyed()) { w.loadURL(u.href); if (w.isMinimized()) w.restore(); w.show(); w.focus(); return { ok: true }; }
   w = new BrowserWindow({
     width: 1100, height: 860, title: `Votar · ${String(nome || conta).slice(0, 30)}`, autoHideMenuBar: true,
-    icon: path.join(__dirname, 'build', 'icon.png'), backgroundColor: '#0e1322',
+    icon: path.join(RAIZ, 'build', 'icon.png'), backgroundColor: '#0e1322',
     webPreferences: { partition: `persist:voto-${conta}` },
   });
   w.on('page-title-updated', (ev) => ev.preventDefault()); // o título diz de qual conta é a janela
@@ -306,21 +308,21 @@ function especies() {
   especiesCache = new Map();
   try {
     const w = {};
-    require('vm').runInNewContext(fs.readFileSync(path.join(__dirname, 'ferramentas', 'catalogo', 'especies.js'), 'utf8'), Object.assign(w, { window: w }), { timeout: 5000 });
+    require('vm').runInNewContext(fs.readFileSync(path.join(SRC, 'ferramentas', 'catalogo', 'especies.js'), 'utf8'), Object.assign(w, { window: w }), { timeout: 5000 });
     for (const e of w.PI_ESPECIES) especiesCache.set(e.id, e);
   } catch (e) { console.error('[catálogo]', e.message); }
   return especiesCache;
 }
 // ---------- ferramentas: Simulador de PvP, Calculadora de poder, Precificador e Comparar ----------
-// As páginas ficam em ferramentas/ e abrem na tela Ferramentas pelo endereço interno ferramentas://app/.
+// As páginas ficam em src/ferramentas/ e abrem na tela Ferramentas pelo endereço interno ferramentas://app/.
 const TIPOS_ARQ = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2' };
 function servirFerramentas() {
-  const raiz = path.join(__dirname, 'ferramentas');
+  const raiz = path.join(SRC, 'ferramentas');
   session.fromPartition('persist:ferramentas').protocol.handle('ferramentas', async (req) => {
     try {
       let rel = decodeURIComponent(new URL(req.url).pathname);
       if (rel.endsWith('/')) rel += 'index.html';
-      const fonte = rel === '/fontes/inter.woff2', arq = fonte ? path.join(__dirname, 'fontes', 'inter.woff2') : path.normalize(path.join(raiz, rel));
+      const fonte = rel === '/fontes/inter.woff2', arq = fonte ? path.join(SRC, 'fontes', 'inter.woff2') : path.normalize(path.join(raiz, rel));
       if (!fonte && !arq.startsWith(raiz + path.sep)) return new Response('', { status: 403 });
       return new Response(await fs.promises.readFile(arq), { headers: { 'content-type': TIPOS_ARQ[path.extname(arq)] || 'application/octet-stream', 'cache-control': 'no-cache' } });
     } catch { return new Response('', { status: 404 }); }
@@ -505,14 +507,14 @@ ipcMain.handle('avatar', async (_e, { plat, nome }) => {
 // desenho dos Pokémon (o mapa espécie → arquivo é o do Simulador)
 let mapaSprites = null;
 const lerSprites = () => {
-  try { const w = {}; if (!mapaSprites) { require('vm').runInNewContext(fs.readFileSync(path.join(__dirname, 'ferramentas', 'catalogo', 'sprites.js'), 'utf8'), Object.assign(w, { window: w }), { timeout: 3000 }); mapaSprites = JSON.parse(JSON.stringify(w.PI_SPRITES)); } return mapaSprites; } catch { return {}; }
+  try { const w = {}; if (!mapaSprites) { require('vm').runInNewContext(fs.readFileSync(path.join(SRC, 'ferramentas', 'catalogo', 'sprites.js'), 'utf8'), Object.assign(w, { window: w }), { timeout: 3000 }); mapaSprites = JSON.parse(JSON.stringify(w.PI_SPRITES)); } return mapaSprites; } catch { return {}; }
 };
 ipcMain.handle('sprites', lerSprites);
 
 // um desenho só, para o painel do modo leve (a página é do jogo e não alcança os arquivos do app)
 ipcMain.handle('sprite:dado', (_e, id, shiny) => {
   const s = lerSprites()[id], n = s && ((shiny && s[1]) || s[0]);
-  try { return Number.isInteger(n) ? 'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, 'ferramentas', 'sprites', n + '.webp')).toString('base64') : null; } catch { return null; }
+  try { return Number.isInteger(n) ? 'data:image/webp;base64,' + fs.readFileSync(path.join(SRC, 'ferramentas', 'sprites', n + '.webp')).toString('base64') : null; } catch { return null; }
 });
 
 // relatório flutuante: janelinha por cima das outras, com os números de todas as contas
@@ -520,10 +522,10 @@ let relWin = null;
 ipcMain.handle('relatorio:abrir', () => {
   if (relWin && !relWin.isDestroyed()) { relWin.close(); return false; }
   relWin = new BrowserWindow({ width: 380, height: 420, minWidth: 260, minHeight: 120, title: 'Relatório · Z Deck', alwaysOnTop: true, autoHideMenuBar: true, maximizable: false, fullscreenable: false,
-    icon: path.join(__dirname, 'build', 'icon.png'), backgroundColor: '#0e1322', webPreferences: { preload: path.join(__dirname, 'relatorio-preload.js'), contextIsolation: true } });
+    icon: path.join(RAIZ, 'build', 'icon.png'), backgroundColor: '#0e1322', webPreferences: { preload: path.join(SRC, 'pontes', 'relatorio-preload.js'), contextIsolation: true } });
   relWin.setAlwaysOnTop(true, 'floating');
   relWin.on('closed', () => { relWin = null; });
-  relWin.loadFile(path.join(__dirname, 'relatorio.html'));
+  relWin.loadFile(path.join(SRC, 'relatorio', 'relatorio.html'));
   return true;
 });
 ipcMain.handle('relatorio:dados', async () => { try { return await naTela('window.relatorioDados ? window.relatorioDados() : null'); } catch { return null; } });

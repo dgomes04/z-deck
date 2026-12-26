@@ -1,9 +1,9 @@
 // Gera o catálogo das ferramentas pelos arquivos públicos do jogo: espécies, golpes, evoluções e desenhos.
-// Uso: npx electron dev/catalogo.js [--sprites] [--conferir] [--saida pasta]
+// Uso: npx electron scripts/catalogo.js [--sprites] [--conferir] [--saida pasta]
 //   --sprites   baixa os desenhos que faltam      --conferir  baixa todos e diz quais mudaram no jogo (com --sprites, atualiza esses)
 // Não abre conta nenhuma: usa um perfil temporário e a página pública do jogo.
 const { app, BrowserWindow } = require('electron'), fs = require('fs'), path = require('path'), os = require('os');
-const tem = (a) => process.argv.includes(a), raiz = path.join(__dirname, '..', 'ferramentas');
+const tem = (a) => process.argv.includes(a), raiz = path.join(__dirname, '..', 'src', 'ferramentas');
 const saida = tem('--saida') ? process.argv[process.argv.indexOf('--saida') + 1] : path.join(raiz, 'catalogo'), pastaSprites = path.join(raiz, 'sprites');
 app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'zdeck-catalogo-')));
 
@@ -94,7 +94,7 @@ app.whenReady().then(async () => {
     const ramo = lerEvolucoes(ramos), ids = new Set(lista.map(e => e.id)), porNome = new Map(lista.filter(e => !e.variante).map(e => [e.n.toLowerCase(), e.id]));
     const especies = lista.map(e => { const evo = [...new Set([...(e.evo || []), ...(e.variante ? [] : ramo.get(e.id) || [])])].filter(i => ids.has(i)); return { id: e.id, n: e.n, t: e.t, b: e.b, m: e.m, evo: evo.length ? evo : null, ...(e.lend ? { lend: 1 } : {}) }; });
     const sprites = Object.fromEntries(lista.map(e => [e.id, desenhosDe(e, indice, porNome)]));
-    const topo = '// Gerado por dev/catalogo.js a partir dos arquivos públicos do jogo. Não editar à mão.\n';
+    const topo = '// Gerado por scripts/catalogo.js a partir dos arquivos públicos do jogo. Não editar à mão.\n';
     fs.writeFileSync(path.join(saida, 'especies.js'), `${topo}window.PI_ESPECIES=[\n${especies.map(e => JSON.stringify(e)).join(',\n')}\n];\n`);
     fs.writeFileSync(path.join(saida, 'sprites.js'), `${topo}window.PI_SPRITES=${JSON.stringify(sprites)};\n`);
     console.log(`${especies.length} espécies, ${Object.values(sprites).filter(s => s[0]).length} com desenho, ${Object.values(sprites).filter(s => s[1]).length} com shiny`);

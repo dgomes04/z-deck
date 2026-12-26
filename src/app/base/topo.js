@@ -33,7 +33,7 @@ async function abrirApoio() {
 function verLicencas() {
   abrirJanela(`<h1>Créditos e licenças</h1><p class="mu mt">As espécies, os golpes e os desenhos dos Pokémon vêm dos arquivos públicos do PokeIdle e são dos donos deles. A fonte é a Inter, sob a licença OFL, que está abaixo.</p><p class="mu mt">O Z Deck também é software livre, sob a licença MIT. É um projeto da comunidade, sem ligação com o PokeIdle, a Nintendo, a Twitch ou a Kick. Automatizar pode ir contra as regras desses sites e do jogo: use por sua conta e risco.</p><pre class="lic" id="licTxt">Carregando…</pre><div class="fx mt"><span class="gr"></span><button class="bt" id="licF">Fechar</button></div>`, { nome: 'Créditos e licenças' });
   $('licF').onclick = fecharJanela;
-  fetch('fontes/LICENSE-Inter.txt').then(r => r.text()).then(t => { $('licTxt').textContent = t; }).catch(() => { $('licTxt').textContent = 'O texto da licença está no arquivo LICENSE-Inter.txt, na pasta das fontes.'; });
+  fetch('../fontes/LICENSE-Inter.txt').then(r => r.text()).then(t => { $('licTxt').textContent = t; }).catch(() => { $('licTxt').textContent = 'O texto da licença está no arquivo LICENSE-Inter.txt, na pasta das fontes.'; });
 }
 
 // ---------- ferramentas: uma página só, criada na primeira visita ----------

@@ -1,8 +1,8 @@
-// Espera por pontos na Atividade (docs/plano-testes-espera-pontos.md). Rodar: node testes/espera.test.js
+// Espera por pontos na Atividade (docs/testes/espera-pontos.md). Rodar: node testes/espera.test.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ler = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
-const B = ler('boost.js'), corte = (a, b) => { const i = B.indexOf(a), j = B.indexOf(b, i); if (i < 0 || j < 0) throw new Error('não achei ' + a); return B.slice(i, j); };
-const FONTE = ['atividade.js', 'espera.js'].map(ler).join('\n') + '\n' + corte('const BOOSTS', '// ---------- funções que rodam') + corte('function parseTime', 'function askConfirm') + corte('// a mesma falha no mesmo canal', '// Hub: até 4 contas');
+const B = ler('src/app/contas/boost.js'), corte = (a, b) => { const i = B.indexOf(a), j = B.indexOf(b, i); if (i < 0 || j < 0) throw new Error('não achei ' + a); return B.slice(i, j); };
+const FONTE = ['src/app/historico/atividade.js', 'src/app/historico/espera.js'].map(ler).join('\n') + '\n' + corte('const BOOSTS', '// ---------- funções que rodam') + corte('function parseTime', 'function askConfirm') + corte('// a mesma falha no mesmo canal', '// Hub: até 4 contas');
 const FONTE_T = FONTE.replace(/const runJa = [\s\S]*?\n\]\);/, 'const runJa = async (wv, fn) => fn === pageReadPoints ? X.semLer.has(wv.n) ? null : X.saldo[wv.n] ?? null : fn === pageKickRewards || fn === pageTwitchRewards ? (X.leituras.push(wv.n), X.lista[wv.n] ?? null) : X.commit;');
 if (FONTE_T === FONTE) throw new Error('não achei o runJa');
 const MIN = 60e3, H = 3600e3;

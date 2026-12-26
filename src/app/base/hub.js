@@ -98,7 +98,7 @@ function resumoConta(a) {
 // ---------- Início ----------
 let spritesPoke = null;
 function carregarSprites() { if (!spritesPoke) { spritesPoke = {}; window.api.sprites().then(v => { spritesPoke = v || {}; $('pokeCards')._html = null; renderPokeCards(); pintarLado(); }); } }
-const spriteDe = (id, shiny) => { const s = spritesPoke?.[id]; const x = s && ((shiny && s[1]) || s[0]); return x ? `ferramentas/sprites/${x}.webp` : ''; };
+const spriteDe = (id, shiny) => { const s = spritesPoke?.[id]; const x = s && ((shiny && s[1]) || s[0]); return x ? `../ferramentas/sprites/${x}.webp` : ''; };
 const FUNDOS = ['#3a4a2c', '#5a3f2a', '#3b2f5e', '#22405c', '#54303f', '#27504a'];
 // o que resolve cada problema: [texto do botão, ação]
 const RESOLVE = (a) => { const i = tileInfo[a.id]; return a.fechada ? ['Abrir conta', () => abrirFechada(a.id)] : i?.login ? ['Entrar', () => { if (leveDe(a)) leveAbrirPedido(a); abrirConta(a.id); }] : i?.outra ? ['Jogar aqui', () => retomarConta(a.id)] : i?.desafio ? ['Resolver', () => abrirConta(a.id)] : i?.reconn ? ['Reconectar', () => recarregarConta(a.id)] : ['Abrir', () => abrirConta(a.id)]; };

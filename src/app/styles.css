@@ -1,5 +1,5 @@
 /* ================= Z Deck: visual ================= */
-@font-face { font-family: Inter; src: url(fontes/inter.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: Inter; src: url(../fontes/inter.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
 :root {
   color-scheme: dark;
   --bg: #0e1322; --panel: #151b2e; --card: #1b233b; --card2: #25304f; --card3: #2f3c62; --line: #28324f; --line2: #3a4771;

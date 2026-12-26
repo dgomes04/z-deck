@@ -100,7 +100,7 @@ async function conectar() {
     const t = await pedir('POST', API + '/oauth2/token', new URLSearchParams({ client_id: APP_ID, grant_type: 'authorization_code', code: r.code, redirect_uri: VOLTA, code_verifier: segredo }));
     if (!t.webhook?.url || !ehWebhook(t.webhook.url)) return { ok: false, msg: 'O Discord não devolveu o canal. Tente de novo.' };
     // nome e foto do Z Deck no canal; se o Discord recusar, a conexão vale do mesmo jeito
-    await pedir('PATCH', t.webhook.url, { name: 'Z Deck', avatar: 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'build', 'discord.png')).toString('base64') }).then(() => { t.webhook.name = 'Z Deck'; }).catch(() => {});
+    await pedir('PATCH', t.webhook.url, { name: 'Z Deck', avatar: 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '..', '..', 'build', 'discord.png')).toString('base64') }).then(() => { t.webhook.name = 'Z Deck'; }).catch(() => {});
     const eu = await pedir('GET', API + '/users/@me', null, { Authorization: 'Bearer ' + t.access_token }).catch(() => null); // só pra poder marcar você; o acesso não é guardado
     return guardar(t.webhook, /^\d{17,20}$/.test(eu?.id) ? eu.id : null, true);
   } catch (e) { return { ok: false, msg: `Não conectou: ${e.status === 400 || e.status === 401 ? 'o Discord recusou a autorização. Use o link de webhook, logo abaixo' : e.message}.` }; }

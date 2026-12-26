@@ -1,6 +1,6 @@
-// Simulador de PvP (docs/plano-testes-pvp.md). Rodar: node testes/pvp.test.js
+// Simulador de PvP (docs/testes/pvp.md). Rodar: node testes/pvp.test.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), D = path.join(__dirname, '..'), le = (f) => fs.readFileSync(path.join(D, f), 'utf8').replace(/\r\n/g, '\n');
-const M = require('../ferramentas/pvp/motor.js'), G = require('../ferramentas/pvp/geral.js'), F = JSON.parse(le('testes/dados/pvp-partidas.json'));
+const M = require('../src/ferramentas/pvp/motor.js'), G = require('../src/ferramentas/pvp/geral.js'), F = JSON.parse(le('testes/dados/pvp-partidas.json'));
 const op = { efeito: (a, t) => F.efeito[a + t.join()] ?? 1, passivas: F.passivas };
 const time = (l) => l.map((u) => ({ ...u, golpes: u.golpes.map(([t, pw, s, cd, z, area]) => ({ t, pw, cat: s ? 'SPECIAL' : 'PHYSICAL', cd, z: !!z, area })) }));
 const P = F.partidas.map((x) => ({ ...x, eu: time(x.eu), ele: time(x.ele) })), sorte = (s) => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -26,7 +26,7 @@ T['posição geral: repetir não troca'] = async () => { const b = await busca()
 T['posição geral: dá para parar no meio'] = async () => { let n = 0; const b = await busca(); return (await G.procurar({ atual: b.eu, ...b, parar: () => ++n > 3 })) === null; };
 // ---- gravação das partidas
 const gravador = () => {
-  const m = le('main.js'), arq = {}, h = {}, wc = {}, c = { console, JSON, Number, Array, app: { getPath: () => '/d' }, path: path.posix, mainWin: { webContents: wc }, ipcMain: { handle: (n, f) => { h[n] = f; }, on: (n, f) => { h[n] = f; } },
+  const m = le('src/principal/main.js'), arq = {}, h = {}, wc = {}, c = { console, JSON, Number, Array, app: { getPath: () => '/d' }, path: path.posix, mainWin: { webContents: wc }, ipcMain: { handle: (n, f) => { h[n] = f; }, on: (n, f) => { h[n] = f; } },
     fs: { readFileSync: (f) => { if (!(f in arq)) throw Error('não há'); return arq[f]; }, writeFileSync: (f, v) => { arq[f] = v; }, renameSync: (a, b) => { arq[b] = arq[a]; delete arq[a]; }, mkdirSync() {}, readdirSync: (d) => Object.keys(arq).filter((f) => f.startsWith(d + '/')).map((f) => f.slice(d.length + 1)), unlinkSync: (f) => { delete arq[f]; } } };
   vm.createContext(c); vm.runInContext(trecho(m, 'const PARTIDAS =', "[pvp] partida', err.message); }\n});"), c);
   return { arq, lista: () => h['pvp:partidas'](), manda: (p, conta = 'poke', g = '{}', de = wc) => h['pvp:partida']({ sender: de }, conta, p, g), gravs: () => Object.keys(arq).filter((f) => f.includes('pvp-gravacoes')) };
@@ -37,9 +37,9 @@ T['recusa dado estranho ou de outra janela'] = () => { const g = gravador(); g.m
 T['fica com as últimas 800 partidas e 60 gravações'] = () => { const g = gravador(); for (let i = 1; i <= 805; i++) g.manda(pt(i)); return g.lista().length === 800 && g.lista()[0].id === 6 && g.gravs().length === 60 && !g.gravs().some((f) => f.includes('/745-')); };
 T['arquivo estragado não trava'] = () => { const g = gravador(); g.arq['/d/pvp-partidas.json'] = '{quebr'; g.manda(pt(9)); return g.lista().length === 1; };
 // ---- leitura no jogo e uso na tela
-const doJogo = (msg) => { const out = [], c = { mandar: (x) => out.push(x), Date, Number, String, JSON, Array }; vm.createContext(c); vm.runInContext(trecho(le('poke-preload.js'), 'const partidas = (ev) =>', '\n    };') + ';this.f = partidas;', c); c.f({ data: typeof msg === 'string' ? msg : JSON.stringify(msg) }); return out; };
+const doJogo = (msg) => { const out = [], c = { mandar: (x) => out.push(x), Date, Number, String, JSON, Array }; vm.createContext(c); vm.runInContext(trecho(le('src/pontes/poke-preload.js'), 'const partidas = (ev) =>', '\n    };') + ';this.f = partidas;', c); c.f({ data: typeof msg === 'string' ? msg : JSON.stringify(msg) }); return out; };
 const at = (g, n, tr) => (tr ? { g, n, tr: 1 } : { g, n, e: 6, cs: g ? 5 : 8, nv: 1, mhp: 9 }), jogo = (atores, x = {}) => ({ t: 'pvp', partida: { id: 5, venci: false, oponente: { nick: 'Rival', pontos: 10 }, replay: { atores }, ...x } });
 T['lê a partida e separa o meu lado do dele'] = () => [0, 1].every((dele) => { const [r] = doJogo(jogo([at(0, 'a'), at(1, 'b'), at(dele, 'Rival', 1), at(1 - dele, 'Eu', 1)])); return r.p.ele[0].casa === (dele ? 5 : 8) && r.p.eu[0].casa === (dele ? 8 : 5); });
 T['ignora mensagem quebrada, sem gravação ou sem rival'] = () => !doJogo('{"t":"pvp","replay"').length && !doJogo({ t: 'pvp', partida: { id: 1 } }).length && !doJogo(jogo([at(0, 'a')])).length && !doJogo({ t: 'chat', x: '"t":"pvp" "replay"' }).length;
-T['só usa a formação gravada se o time for o mesmo'] = () => { const c = {}; vm.createContext(c); vm.runInContext(trecho(le('ferramentas/pvp/pvp.js'), 'function casasDe', 'return r; }') + ';this.f = casasDe;', c); const l = [{ e: 6, casa: 1 }, { e: 9, casa: 2 }, { e: 6, casa: 3 }], s = (...x) => x.map((speciesId) => ({ speciesId })); return c.f(l, s(6, 6, 9)).join() === '1,3,2' && c.f(l, s(6, 9)) === null && c.f(l, s(6, 9, 9)) === null; };
+T['só usa a formação gravada se o time for o mesmo'] = () => { const c = {}; vm.createContext(c); vm.runInContext(trecho(le('src/ferramentas/pvp/pvp.js'), 'function casasDe', 'return r; }') + ';this.f = casasDe;', c); const l = [{ e: 6, casa: 1 }, { e: 9, casa: 2 }, { e: 6, casa: 3 }], s = (...x) => x.map((speciesId) => ({ speciesId })); return c.f(l, s(6, 6, 9)).join() === '1,3,2' && c.f(l, s(6, 9)) === null && c.f(l, s(6, 9, 9)) === null; };
 (async () => { let ruins = 0; for (const [n, f] of Object.entries(T)) { let ok; try { ok = await f(); } catch (e) { console.log(e.message); } if (!ok) ruins++; console.log(ok ? 'ok    ' : 'FALHOU', n); } console.log(ruins ? `${ruins} falharam` : `${Object.keys(T).length} testes passaram`); process.exit(ruins ? 1 : 0); })();

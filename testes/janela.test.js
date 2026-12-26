@@ -1,5 +1,5 @@
-// Lugar e tamanho da janela (docs/plano-testes-usabilidade.md). Rodar: node testes/janela.test.js
-const { onde } = require('../janela.js'), HD = { x: 0, y: 0, width: 1920, height: 1040 }, NOTE = { x: 0, y: 0, width: 1366, height: 728 }, LADO = { x: 1920, y: -200, width: 1280, height: 984 };
+// Lugar e tamanho da janela (docs/testes/usabilidade.md). Rodar: node testes/janela.test.js
+const { onde } = require('../src/principal/janela.js'), HD = { x: 0, y: 0, width: 1920, height: 1040 }, NOTE = { x: 0, y: 0, width: 1366, height: 728 }, LADO = { x: 1920, y: -200, width: 1280, height: 984 };
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b), T = {};
 T['primeira vez: tamanho padrão, no meio'] = () => eq(onde(null, [HD]), { width: 1600, height: 950, max: false });
 T['primeira vez num notebook: cabe na tela'] = () => eq(onde(null, [NOTE]), { width: 1366, height: 728, max: false });

@@ -1,4 +1,4 @@
-// Testes de usabilidade (docs/plano-testes-usabilidade.md). Rodar: npm run test:telas
+// Testes de usabilidade (docs/testes/usabilidade.md). Rodar: npm run test:telas
 // Abre duas cópias do app com pastas de dados temporárias: não usa as suas contas nem mexe nos seus dados.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), net = require('net');
 const RAIZ = path.join(__dirname, '..'), dorme = (ms) => new Promise((r) => setTimeout(r, ms)), abertos = [];

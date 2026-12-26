@@ -1,5 +1,5 @@
 // Medidor de memória: node testes/medidor.test.js
-const { repartir } = require('../medidor'), assert = require('assert');
+const { repartir } = require('../src/principal/medidor.js'), assert = require('assert');
 let n = 0, ruim = 0; const t = (nome, f) => { n++; try { f(); console.log('ok   ' + nome); } catch (e) { ruim++; console.log('FALHA ' + nome + '\n     ' + e.message); } };
 const MB = { 1: 742, 2: 283, 3: 82, 4: 55, 5: 30 }, CPU = { 1: 1.5, 2: 1.1, 3: .5 };
 const r = (l) => repartir(l.map(([id, ...pids]) => ({ id, pids: new Set(pids) })), (p) => MB[p], (p) => CPU[p]);

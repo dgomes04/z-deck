@@ -1,4 +1,4 @@
-// Limpar a Atividade (docs/plano-testes-limpar-atividade.md). Rodar: node testes/atividade.test.js
+// Limpar a Atividade (docs/testes/limpar-atividade.md). Rodar: node testes/atividade.test.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const DIA = 864e5, AGORA = Date.now();
 async function abrir({ itens, ocultos = ['bau', 'aovivo'], lido = true }) {
@@ -9,7 +9,7 @@ async function abrir({ itens, ocultos = ['bau', 'aovivo'], lido = true }) {
     BOOSTS: { xp: { label: 'XP', cost: 300 } }, platName: (p) => p === 'twitch' ? 'Twitch' : 'Kick',
     api: { historicoLer: async () => itens, historicoGravar: async (l) => { gravado = JSON.parse(JSON.stringify(l)); } } };
   c.window = c;
-  vm.runInNewContext(['atividade.js', 'espera.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n') + '\nwindow.T={limparLog,desfazerLimpar,pintarLimpar,setupLogFilter,ativ,lerLog,logItens,aba:(g)=>{atvGrupo=g;}};', c);
+  vm.runInNewContext(['src/app/historico/atividade.js', 'src/app/historico/espera.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join('\n') + '\nwindow.T={limparLog,desfazerLimpar,pintarLimpar,setupLogFilter,ativ,lerLog,logItens,aba:(g)=>{atvGrupo=g;}};', c);
   c.T.setupLogFilter(); if (lido) await c.T.lerLog();
   return { ...c.T, els, msgs: () => c.T.logItens.map((x) => x.msg).join(), disco: () => gravado && gravado.map((x) => x.msg).join(), passa: () => espera.splice(0).forEach((t) => t.f()), menu: () => { c.T.pintarLimpar(); return els.atvLimparOps.innerHTML; } };
 }

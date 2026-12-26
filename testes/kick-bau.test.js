@@ -1,6 +1,6 @@
-// Gaveta do baú da Kick por cima da live (docs/plano-testes-kick-bau.md). Rodar: node testes/kick-bau.test.js
+// Gaveta do baú da Kick por cima da live (docs/testes/kick-bau.md). Rodar: node testes/kick-bau.test.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const t = fs.readFileSync(path.join(__dirname, '..', 'renderer.js'), 'utf8').replace(/\r\n/g, '\n');
+const t = fs.readFileSync(path.join(__dirname, '..', 'src/app/base/renderer.js'), 'utf8').replace(/\r\n/g, '\n');
 const pega = (de) => { const i = t.indexOf(de); return t.slice(i, t.indexOf('\n}', i) + 2); };
 const BAU = 'Resgate antes de 21:00 BRT\nDIÁRIO\nPronto para resgatar\nSEMANAL\nReinicia em 1 dia 22 h', PONTOS = 'Pontos do canal\n+15% XP PokeIdle\n900';
 

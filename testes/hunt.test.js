@@ -1,4 +1,4 @@
-// Troca automática de hunt (docs/plano-testes-hunt.md). Rodar: node testes/hunt.test.js
+// Troca automática de hunt (docs/testes/hunt.md). Rodar: node testes/hunt.test.js
 // O código do app é o de verdade; o jogo é de mentira e o relógio anda sob comando. PL_CODIGO=<pasta> testa outra versão.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const COD = process.env.PL_CODIGO || path.join(__dirname, '..'), MIN = 60e3;
@@ -26,7 +26,7 @@ function abrir({ contas, leve = {} }) {
     throw new Error('página sem ' + n);
   };
   for (const a of contas) { c.pokeViews[a.id] = { id: a.id }; jogo[a.id] = { campo: { ...TYR }, hunt: 'Vespiquen' }; }
-  const src = fs.readFileSync(path.join(COD, 'hunt.js'), 'utf8').replace(/\(async function huntInit[\s\S]*$/, '') + '\nwindow.T = { huntTick, huntState, huntCheckAccount };';
+  const src = fs.readFileSync(path.join(COD, 'src/app/contas/hunt.js'), 'utf8').replace(/\(async function huntInit[\s\S]*$/, '') + '\nwindow.T = { huntTick, huntState, huntCheckAccount };';
   vm.runInNewContext(src, c);
   return { jogo, idas, logs, cfg, c, st: c.T.huntState, andar: async (ms, passo = 10e3) => { for (let t = 0; t < ms; t += passo) { agora += passo; await c.T.huntTick(); } }, conferir: (id) => c.T.huntCheckAccount(id, true) };
 }

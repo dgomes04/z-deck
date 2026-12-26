@@ -1,4 +1,4 @@
-// Modo leve, Ultra Economia e ajustes prontos (docs/plano-testes-leve-ultra.md). Rodar: node testes/leve-ultra.test.js
+// Modo leve, Ultra Economia e ajustes prontos (docs/testes/leve-ultra.md). Rodar: node testes/leve-ultra.test.js
 // O código do app é o de verdade; só as páginas são de mentira, com o tempo 20 vezes mais rápido.
 // PL_CODIGO=<pasta> testa outra versão do código. REPETIR=n roda tudo n vezes.
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -52,8 +52,8 @@ function abrirApp({ settings = {}, contas = {}, jogo = {}, retomar = false } = {
     return vm.runInNewContext(`(${fn.toString()})(${JSON.stringify(arg ?? null)})`, wv.dentro());
   };
   vm.createContext(c);
-  const antigo = !ler('leve.js').includes('escolherLeve');
-  vm.runInContext(`${ler('leve.js')}\n;${ler('ultra.js')}\n;${pedaco('ajustes.js', 'const PESOS = {', '\n};')}\n${pedaco('ajustes.js', 'const PESO_IDS', ';\n')}\n${pedaco('ajustes.js', 'function aplicarPeso', '\n}')}
+  const antigo = !ler('src/app/contas/leve.js').includes('escolherLeve');
+  vm.runInContext(`${ler('src/app/contas/leve.js')}\n;${ler('src/app/contas/ultra.js')}\n;${pedaco('src/app/ajustes/ajustes.js', 'const PESOS = {', '\n};')}\n${pedaco('src/app/ajustes/ajustes.js', 'const PESO_IDS', ';\n')}\n${pedaco('src/app/ajustes/ajustes.js', 'function aplicarPeso', '\n}')}
     Object.assign(globalThis, { definirLeve, leveEmTodas, urlDaConta, leveDe, leveAoCarregar, comTelaDoJogo, comJogoAberto, leveAbrirPedido, leveDesafio, aplicarPeso, leveTemp, lua: ${antigo ? '(a) => { a.leveVolta = false; return definirLeve(a.id, !leveDe(a)); }' : '(a) => escolherLeve(a, !leveDe(a))'}, retomar: ${antigo ? '() => {}' : 'leveRetomar'}, indo: () => ${antigo ? 'null' : 'leveIndo'} });`, c);
   // as chaves da tela, como no app
   const s = cfg.settings, sincroniza = () => { elem('leveTodas').checked = c.indo() ?? accs.every((a) => a.leve && !a.leveAuto); elem('leveFora').checked = !!s.leveFora; elem('ultraBtn').checked = !!s.ultra; elem('limparNaRecarga').checked = s.limparNaRecarga !== false; };

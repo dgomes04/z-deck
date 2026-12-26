@@ -15,4 +15,4 @@ Automático: `node testes/catalogo.test.js`. Os itens marcados com * foram confe
 | 9 | Ficha montada pelo Z Deck para as contas | Lida sem perder nada |
 | 10 | Calculadora e Comparar em janela larga * | Mesmas medidas, cores e textos de antes |
 | 11 | Janela de 420 px | A tabela cabe no cartão |
-| 12 | Jogo fora do ar ao rodar `dev/catalogo.js` | Avisa e não grava catálogo pela metade |
+| 12 | Jogo fora do ar ao rodar `scripts/catalogo.js` | Avisa e não grava catálogo pela metade |

@@ -1,6 +1,6 @@
-// Precificador (docs/plano-testes-precificador.md). Rodar: node testes/precos.test.js
+// Precificador (docs/testes/precificador.md). Rodar: node testes/precos.test.js
 const fs = require('fs'), path = require('path'), vm = require('vm'), D = path.join(__dirname, '..'), le = (f) => fs.readFileSync(path.join(D, f), 'utf8').replace(/\r\n/g, '\n');
-const C = require('../ferramentas/precos/conta.js'), DIA = 864e5, HOJE = 1.8e12;
+const C = require('../src/ferramentas/precos/conta.js'), DIA = 864e5, HOJE = 1.8e12;
 const T = {}, sorte = (s) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 const eu = { nv: 3000, pot: 5, nota: 7.8, sh: false, z: true, aoe: true }, v = (p, o = {}) => ({ ...eu, em: HOJE - DIA, p, ...o });
 const muitas = (n, centro, s = 3) => { const r = sorte(s); return Array.from({ length: n }, () => v(Math.round(centro * (1 + (r() - .5) * .4)), { nv: 2700 + r() * 600, nota: 7.5 + r() * .6, em: HOJE - r() * 30 * DIA })); };
@@ -27,7 +27,7 @@ T['diferença em palavras'] = () => C.diferenca(eu, v(1)) === 'Igual ao seu' && 
 const ESP = { id: 151, n: 'Mew' }, venda = (i, o = {}, f = {}) => ({ em: HOJE - i * 1e6, tipo: 'pokemon', descricao: 'Mew', moeda: 'orb', bruto: 100 + i, comprador: 'x' + i, pokemonId: i, ficha: { speciesId: 151, level: 100, potencia: 3, quality: 1, ivs: {}, shiny: false, ...f }, ...o });
 function abrir(responde) {
   const enviados = [], pausas = [], c = { console, Promise, Object, Array, Number, String, Date, Set, Map, Math, JSON, setTimeout, clearTimeout, window: {}, PVP_PEDIDOS: {}, pokeViews: { a: {} }, sleep: async (ms) => { pausas.push(ms); }, runIn: async (_w, _f, { fichas }) => fichas.map(() => [6, null]) };
-  vm.createContext(c); vm.runInContext(le('precos.js'), c);
+  vm.createContext(c); vm.runInContext(le('src/app/dados/precos.js'), c);
   c.window.pedirPvp = async (_id, q, arg) => { const p = c.PVP_PEDIDOS[q](arg); enviados.push(p.msg); return responde(p.msg, enviados.length); };
   return { ler: (sh = false) => c.window.lerVendas('a', ESP, sh), ads: (pk) => c.window.lerAnuncios('a', ESP, pk), enviados, pausas, c };
 }
@@ -48,7 +48,7 @@ T['anúncios fora do ar: ainda dá o preço pelas vendas'] = async () => { const
 T['só saem pedidos de leitura'] = async () => { const j = abrir(paginas(10, 5)); await j.ler(); await j.ads({ level: 9 }); return new Set(j.enviados.map((m) => m.t)).size === 2 && j.enviados.every((m) => ['market.historicoGlobal', 'market.listar'].includes(m.t)); };
 // ---- a resposta certa para o pedido certo (gancho dentro da página do jogo)
 T['resposta de outro pedido do Mercado vai para o jogo, não para o Precificador'] = () => {
-  const t = le('poke-preload.js'), i = t.indexOf('const pedidos = (ev) => {'), corpo = t.slice(i, t.indexOf('\n    };', i) + 7), c = { window: {}, JSON, Object }; vm.createContext(c); vm.runInContext(corpo + ';window.f = pedidos', c);
+  const t = le('src/pontes/poke-preload.js'), i = t.indexOf('const pedidos = (ev) => {'), corpo = t.slice(i, t.indexOf('\n    };', i) + 7), c = { window: {}, JSON, Object }; vm.createContext(c); vm.runInContext(corpo + ';window.f = pedidos', c);
   let recebi = null, paradas = 0; const pede = () => { recebi = null; c.window.__plEspera = [{ t: 'market', tem: ['linhas'], so: { aba: 'historicoGlobal', seq: 9 }, ok: (m) => { recebi = m; } }]; }, chega = (m) => c.window.f({ data: JSON.stringify(m), stopImmediatePropagation: () => { paradas++; } });
   pede(); chega({ t: 'market', aba: 'vitrine', linhas: [] }); chega({ t: 'market', aba: 'historicoGlobal', seq: 3, linhas: [] }); chega({ t: 'market', aba: 'medias' }); if (recebi || paradas) return false;
   chega({ t: 'market', aba: 'historicoGlobal', seq: 9, linhas: [1] }); return recebi?.linhas.length === 1 && paradas === 1 && !c.window.__plEspera.length;

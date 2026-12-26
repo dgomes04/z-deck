@@ -1,7 +1,7 @@
 ' Abre o Z Deck sem janela de terminal.
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
-dir = fso.GetParentFolderName(WScript.ScriptFullName)
+dir = fso.GetParentFolderName(fso.GetParentFolderName(WScript.ScriptFullName))
 sh.CurrentDirectory = dir
 If Not fso.FileExists(dir & "\node_modules\.bin\electron.cmd") Then
   MsgBox "Primeira vez: vou instalar o que falta (leva 1 minuto).", 64, "Z Deck"
