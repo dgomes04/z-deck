@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://pokeidle.io">
+  <title>Z Deck</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <nav id="lado" aria-label="Telas">
+    <div class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><clipPath id="lgc"><rect x="7" y="3" width="50" height="58" rx="13"/></clipPath><g clip-path="url(#lgc)"><path d="M0 0H64V41H20L44 21H0Z" fill="#ffc24b"/><path d="M0 21H44L20 43H64V64H0Z" fill="#5d7cf0"/><path d="M0 21H44L20 43H64" fill="none" stroke="#151b2e" stroke-width="7" stroke-linejoin="round"/></g></svg><span>Z Deck</span></div>
+    <div id="ind"></div>
+    <button class="n" data-tela="inicio" data-ic="home" title="Início"><span>Início</span></button>
+    <button class="n" data-tela="contas" data-ic="cols" title="Contas"><span>Contas</span></button>
+    <button class="n" data-tela="lives" data-ic="play" title="Lives"><span>Lives</span></button>
+    <button class="n" data-tela="ferramentas" data-ic="swords" title="Ferramentas"><span>Ferramentas</span></button>
+    <button class="n" data-tela="relatorio" data-ic="chart" title="Relatório"><span>Relatório</span></button>
+    <button class="n" data-tela="atividade" data-ic="bell" title="Atividade"><span>Atividade</span><span id="pokeBadge" class="qt"></span></button>
+    <span class="gr"></span>
+    <section id="ladoC" aria-label="Contas"></section>
+    <section id="ladoL" aria-label="Lives tocando" hidden></section>
+    <div class="fim"><button class="n" data-tela="ajustes" data-ic="settings" title="Configurações"><span>Configurações</span></button><button class="ib" id="ladoRecolher" data-ic="layout" aria-label="Recolher o menu"></button></div>
+  </nav>
+
+  <header id="topo">
+    <h1 id="topoTit"></h1>
+    <div class="ta" data-para="lives" hidden><div class="seg" id="farmPlats" role="group" aria-label="Plataforma"><button data-p="twitch">Twitch</button><button data-p="kick">Kick</button></div><button class="bt" data-ver-lives data-ic="eye">Ver as lives</button></div>
+    <div class="ta" data-para="contas" hidden><div id="pokeChips" class="seg" role="group" aria-label="Organização"></div>
+        <details class="pop" id="votoPop"><summary class="bt" id="votoBtn" data-ic="star" title="Vote & Ganhe: abre o voto do IdleHub de cada conta numa janela própria">Votar <span id="votoBadge" class="tag ac" hidden></span></summary><div class="votos" id="votoMenu"></div></details>
+        <details class="pop"><summary class="bt" id="blocosBtn" data-ic="settings" title="O que aparece no painel do modo leve">Blocos</summary><div id="blocosMenu"></div></details>
+        <button class="bt" id="pokeAdd" data-ic="plus">Nova conta</button></div>
+    <div class="ta" data-para="ferramentas" hidden><div class="seg" id="ferrAbas" role="group" aria-label="Ferramenta"><button data-f="simulador">Simulador de PvP</button><button data-f="poder">Calculadora de poder</button><button data-f="precificador">Precificador</button><button data-f="comparar">Comparar</button></div></div>
+    <div class="ta" data-para="relatorio" hidden><button class="ib" id="relAnt" data-ic="left" aria-label="Dia anterior" title="Dia anterior"></button><b id="relDia" style="min-width:190px;text-align:center" role="status"></b><button class="ib" id="relProx" data-ic="right" aria-label="Próximo dia" title="Próximo dia"></button><button class="bt" id="relBtn" data-ic="janela" title="Janelinha que fica por cima das outras">Flutuante</button></div>
+    <div class="ta" data-para="atividade" hidden><div class="seg" id="atvAbas" role="group" aria-label="Filtrar"></div>
+        <details class="pop"><summary class="bt" data-ic="settings">O que aparece</summary><div><div id="atvTipos"></div><div class="op"><div>Número de novidades no menu</div><label class="sw"><input type="checkbox" id="atvNumero" aria-label="Número de novidades no menu"><i></i></label></div></div></details>
+        <details class="pop" id="atvLimpar"><summary class="bt" data-ic="trash">Limpar</summary><div id="atvLimparOps"></div></details></div>
+    <div class="ta" data-para="ajustes" hidden><div class="fx gr" id="cft"></div><input id="cfb" type="search" placeholder="Procurar uma opção" aria-label="Procurar uma opção"></div>
+    <span class="gr"></span>
+    <button id="busca" class="ib" data-ic="search" title="Buscar ou fazer algo (Ctrl K)" aria-label="Buscar ou fazer algo"></button>
+    <button class="chip num" id="chipUso" data-ic="memory" title="Uso do computador pelo Z Deck"><span></span></button>
+    <button class="tpb" id="bnov" data-ic="sparkles" aria-expanded="false" aria-controls="nov" aria-label="Novidades"><span>Novidades</span><i id="novd" title="Tem novidade" hidden></i></button>
+    <button class="tpb ap" id="bapo" data-ic="heart" aria-label="Apoiar" hidden><span>Apoiar</span></button>
+    <div id="nov" hidden></div>
+  </header>
+
+  <main>
+    <!-- as lives tocam aqui embaixo o tempo todo; as telas só cobrem -->
+    <section id="videos"><div class="fx"><button id="livesVoltar" class="bt">Voltar</button><h2>Lives abertas</h2><span class="mu sm">Elas tocam mesmo quando você está em outra tela.</span></div><div id="grid"></div></section>
+
+    <section id="inicio" class="tela"><div class="pg">
+      <h2 id="iniTitulo">Abrindo as contas…</h2>
+      <div class="deck" id="pokeCards"></div>
+      <div class="g2">
+        <div class="cx"><h2>Precisa de você</h2><div id="iniPend" class="mt"></div></div>
+        <div class="cx"><div class="fx"><h2 class="gr">Pontos das lives</h2><button class="bt" data-ir="lives">Ver lives</button></div>
+          <div class="fx" style="align-items:baseline;margin-top:10px"><b class="num" id="iniPts" style="font-size:30px;line-height:36px">0</b><span class="mu">hoje</span><span class="gr"></span><span class="fx sm" style="gap:6px"><i class="dot tw"></i>Twitch</span><span class="fx sm" style="gap:6px"><i class="dot kk"></i>Kick</span></div>
+          <div class="grf" id="iniGrf"></div></div>
+      </div>
+      <div class="g2 mt">
+        <div class="cx"><h2>Computador</h2><div class="duo"><div><b class="big num" id="monCpu">–</b><span class="mu sm">processador</span><div id="monCpuG"></div></div><div><b class="big num" id="monRam">–</b><span class="mu sm" id="monRamT">memória</span><div id="monRamG"></div></div></div><div id="monPartes"></div></div>
+        <div class="cx"><div class="fx"><h2 class="gr">Hoje até agora</h2><button class="bt" data-ir="relatorio">Relatório</button></div><div class="duo" id="iniHoje"></div></div>
+      </div>
+    </div></section>
+
+    <section id="lives" class="tela"><div class="pg" id="farm">
+      <div><div class="fx wrap"><span class="tag ac">Lista oficial do PokeIdle</span><span class="mu sm" id="farmLista0"></span><button id="checkNow" class="ib" data-ic="refresh" title="Conferir agora quem está ao vivo" aria-label="Conferir agora quem está ao vivo"></button><span class="gr"></span><span class="mu sm" id="farmConta"></span><button class="bt" id="farmLogin">Entrar</button></div>
+        <p class="nota mt" id="farmAviso" hidden></p></div>
+      <div id="lg">
+        <div style="min-width:0">
+          <div class="cx" id="farmLista" style="padding:8px 18px"></div>
+          <div class="fx wrap mt"><button class="bt" id="openRedeem" data-ic="gift">Resgatar em outro canal</button></div><div id="resgate" class="cx mt" hidden></div>
+          <div class="cx mt"><div class="fx wrap"><div class="gr"><h2>Pontos ganhos</h2><b class="big num" id="farmTotal"></b><span class="mu sm" id="farmMelhor"></span></div><div class="seg" id="farmPeriodo" role="group" aria-label="Período"><button data-d="7">7 dias</button><button data-d="30">30 dias</button><button data-d="90">90 dias</button></div></div><div class="grf" id="farmBarras"></div><div class="mt" id="farmCanais"></div></div>
+        </div>
+        <div style="min-width:0">
+          <div class="cx"><h2>Farming</h2><div style="margin-top:4px">
+            <div class="op"><div><b>Farmar pontos</b><p class="mu sm">Toca as lives oficiais que estão ao vivo.</p></div><label class="sw"><input type="checkbox" id="farmOn" aria-label="Farmar pontos"><i></i></label></div>
+            <div class="op"><div><b>Lives ao mesmo tempo</b><p class="mu sm" id="farmVagasT"></p></div><div class="seg" id="farmVagas" role="group" aria-label="Lives ao mesmo tempo"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div></div>
+            <div class="op"><div><b>Prioridade</b><p class="mu sm">As fixadas sempre tocam primeiro.</p></div><select id="priority" aria-label="Prioridade"><option value="points">Mais pontos</option><option value="bonus">Que dão bônus</option><option value="list">Ordem do jogo</option></select></div>
+            <div class="op so-tw"><div><b>Pegar o baú</b><p class="mu sm">Clica assim que ele aparece.</p></div><label class="sw"><input type="checkbox" id="autoBonus" aria-label="Pegar o baú"><i></i></label></div>
+            <div class="op"><div><b>Ler os saldos</b><p class="mu sm">Sozinho, quando um canal entra ao vivo.</p></div><label class="sw"><input type="checkbox" id="farmVarrer" aria-label="Ler os saldos"><i></i></label></div>
+          </div><div id="farmHoje"></div></div>
+          <div class="cx mt"><h2>Bônus do jogo</h2><p class="mu sm">Com Resgatar sozinho ligado, os escolhidos abaixo são renovados na conta principal.</p><div style="margin-top:4px">
+            <div class="op"><div><b>Resgatar sozinho</b><p class="mu sm">Desligado, nada é aberto e nenhum ponto é gasto.</p></div><label class="sw"><input type="checkbox" id="farmBoost" aria-label="Resgatar sozinho"><i></i></label></div>
+            <div class="op"><div><b>XP</b><p class="mu sm">300 pontos</p><div data-bar="xp"></div></div><span class="sm num" data-tempo="xp"></span><label class="sw"><input type="checkbox" id="bXp" aria-label="Resgatar XP"><i></i></label></div>
+            <div class="op"><div><b>Captura</b><p class="mu sm">500 pontos</p><div data-bar="capture"></div></div><span class="sm num" data-tempo="capture"></span><label class="sw"><input type="checkbox" id="bCapture" aria-label="Resgatar Captura"><i></i></label></div>
+            <div class="op"><div><b>Shiny Boost</b><p class="mu sm">1.000 pontos</p><div data-bar="lure"></div></div><span class="sm num" data-tempo="lure"></span><label class="sw"><input type="checkbox" id="bLure" aria-label="Resgatar Shiny Boost"><i></i></label></div>
+            <div class="op"><div><b>Pedir confirmação</b><p class="mu sm">Antes de gastar os pontos.</p></div><label class="sw"><input type="checkbox" id="bConfirm" aria-label="Pedir confirmação"><i></i></label></div>
+            <div class="op"><div><b>Guardar por canal</b><p class="mu sm">O resgate nunca passa desse limite.</p></div><select id="farmReserva" aria-label="Guardar por canal"><option value="0">Nada</option><option value="500">500 pontos</option><option value="1000">1.000 pontos</option><option value="2000">2.000 pontos</option><option value="5000">5.000 pontos</option></select></div>
+          </div><div class="fx wrap" style="margin-top:8px"><button class="bt" id="bCheck">Conferir agora</button><span class="mu sm" id="farmBonus"></span></div></div>
+        </div>
+      </div>
+    </div></section>
+
+    <section id="poke" class="closed">
+      <div class="poke-body"><div id="pokeView"></div><div id="pokeAbas"></div></div>
+    </section>
+
+    <section id="ferramentas" class="tela"><div id="fvista"></div></section>
+
+    <section id="relatorio" class="tela"><div class="pg">
+      <div class="rnum" id="relNum"></div><div class="cx mt" id="relContas"></div><div class="g3" id="relListas"></div>
+    </div></section>
+
+    <section id="atividade" class="tela"><div class="pg">
+      <div id="atvLista"></div><button class="bt mt" id="logMais" hidden></button><div id="atvDesf" role="status" hidden><span></span><button class="bt a">Desfazer</button></div>
+    </div></section>
+
+    <section id="ajustes" class="tela"><div class="pg"><div id="cc"></div></div></section>
+  </main>
+
+  <div id="tst"></div>
+  <div class="veu" id="vp"><div class="jan" role="dialog" aria-modal="true" aria-label="Buscar"><input id="pq" type="text" placeholder="O que você quer fazer?" aria-label="Buscar" autocomplete="off"><div id="pl"></div></div></div>
+  <div class="veu" id="vjan"><div class="jan" id="jan" role="dialog" aria-modal="true"></div></div>
+  <div id="confirmBox" role="alertdialog" aria-labelledby="confirmText" hidden><div id="confirmText"></div><div class="fx"><button id="confirmYes" class="accent">Resgatar</button><button id="confirmNo">Cancelar</button></div></div>
+
+  <script src="icons.js"></script>
+  <script src="base.js"></script>
+  <script src="renderer.js"></script>
+  <script src="ajustes.js"></script>
+  <script src="atividade.js"></script>
+  <script src="farm.js"></script>
+  <script src="leve.js"></script>
+  <script src="boost.js"></script>
+  <script src="pvp.js"></script>
+  <script src="precos.js"></script>
+  <script src="hunt.js"></script>
+  <script src="points.js"></script>
+  <script src="stats.js"></script>
+  <script src="resgate.js"></script>
+  <script src="itens.js"></script>
+  <script src="compras.js"></script>
+  <script src="ovos.js"></script>
+  <script src="votos.js"></script>
+  <script src="ultra.js"></script>
+  <script src="dia.js"></script>
+  <script src="hub.js"></script>
+  <script src="extensoes-tela.js"></script>
+  <script src="topo.js"></script>
+</body>
+</html>

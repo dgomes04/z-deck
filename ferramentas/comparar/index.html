@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Comparar · Z Deck</title>
+<link rel="stylesheet" href="../tema.css">
+</head>
+<body>
+<main class="vs" id="comparar-pagina">
+ <section class="card lado" id="cmp-a" aria-label="Primeiro Pokémon"></section>
+ <section class="card cmpmeio">
+  <h2 id="cmp-titulo" role="status">Escolha dois Pokémon</h2>
+  <p class="muted small cmpnivel"><label for="cmp-nivel">Os dois no nível</label><input id="cmp-nivel" inputmode="numeric" autocomplete="off" maxlength="9"></p>
+  <div id="cmp-stats"></div>
+  <button type="button" id="cmp-troca">Trocar de lado</button>
+  <p class="muted small">Cada um com o Z-Move e o refino que tem hoje.</p>
+ </section>
+ <section class="card lado" id="cmp-b" aria-label="Segundo Pokémon"></section>
+</main>
+<footer class="foot muted small"><p>Projeto da comunidade, sem relação com os criadores do PokeIdle.</p></footer>
+<script src="../catalogo/especies.js" defer></script>
+<script src="../catalogo/sprites.js" defer></script>
+<script src="../catalogo/atributos.js" defer></script>
+<script src="../js/ficha.js" defer></script>
+<script src="../js/poder.js" defer></script>
+<script src="../js/escolher.js" defer></script>
+<script src="../js/comparar.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Calculadora de poder · Z Deck</title>
+<link rel="stylesheet" href="../tema.css">
+</head>
+<body>
+<main class="ferr2" id="poder-pagina">
+ <section class="card"><h2>Qual Pokémon?</h2><div id="poder-escolher"></div></section>
+ <div class="ferrcol">
+  <p class="card muted" id="poder-nada">Escolha um Pokémon ao lado, ou cole a ficha dele, para ver quanto poder ele vai ter em qualquer nível.</p>
+  <section class="card" id="poder-nivel" hidden>
+   <div class="linha"><h2 id="poder-titulo"></h2>
+    <input id="poder-alvo" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="Nível desejado"><button type="button" data-mais="500">+500</button><button type="button" data-mais="1000">+1.000</button><button type="button" data-mais="5000">+5.000</button></div>
+   <input type="range" id="poder-faixa" step="1" aria-label="Nível desejado">
+   <p id="poder-alvo-erro" class="podererro small" role="status"></p>
+   <div class="linha opcoes">
+    <span>Z-Move</span><div class="switch" id="poder-z" role="group" aria-label="Z-Move"><button type="button" data-v="0">Sem</button><button type="button" data-v="1">Com</button></div>
+    <span>AoE</span><div class="switch" id="poder-aoe" role="group" aria-label="AoE"><button type="button" data-v="0">Sem</button><button type="button" data-v="1">Com</button></div>
+    <label for="poder-alvos">Selvagens por golpe</label><input id="poder-alvos" inputmode="numeric" autocomplete="off" maxlength="3" value="5">
+   </div>
+  </section>
+  <div id="poder-resultado" class="ferrcol" hidden>
+   <div class="placas">
+    <div class="placa">Poder no PvE<b id="poder-pve"></b><span id="poder-pve-hoje"></span><span id="poder-pve-outro"></span><span id="poder-area"></span></div>
+    <div class="placa pvp">Poder no PvP<b id="poder-pvp"></b><span id="poder-pvp-hoje"></span><span id="poder-pvp-outro"></span><span id="poder-pvp-sub"></span></div>
+   </div>
+   <section class="card"><h2>Quanto cresce com o nível</h2>
+    <p class="legenda small"><span><i></i>PvE</span><span><i class="pvp"></i>PvP, que cresce mais devagar</span></p>
+    <svg class="curvas" viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true"><path id="poder-c-pve"/><path id="poder-c-pvp" class="pvp"/><path id="poder-c-alvo" class="alvo"/></svg>
+    <table class="podertab"><thead><tr><th scope="col">Nível</th><th scope="col">PvE</th><th scope="col">PvP</th><th scope="col">No PvP conta como</th></tr></thead><tbody id="poder-tabela"></tbody></table>
+    <p class="muted small">Mesma conta da ficha do jogo. Supõe que refino e espécie não mudam até lá. A passiva do PvP não entra, como no jogo.</p>
+   </section>
+  </div>
+ </div>
+</main>
+<footer class="foot muted small"><p>Projeto da comunidade, sem relação com os criadores do PokeIdle.</p></footer>
+<script src="../catalogo/especies.js" defer></script>
+<script src="../catalogo/sprites.js" defer></script>
+<script src="../catalogo/atributos.js" defer></script>
+<script src="../js/ficha.js" defer></script>
+<script src="../js/escolher.js" defer></script>
+<script src="../js/poder.js" defer></script>
+</body>
+</html>

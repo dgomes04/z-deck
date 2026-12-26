@@ -1,0 +1,59 @@
+/* Visual da Calculadora de poder e do Comparar (Z Deck) */
+@font-face{font-family:Inter;src:url(fontes/inter.woff2) format('woff2');font-weight:100 900;font-display:block}
+:root{color-scheme:dark;--fundo:#0e1322;--cartao:#151b2e;--alto:#1b233b;--toque:#25304f;--fio:#212a45;--borda:#28324f;--aceso:#2f3c62;--texto:#f2efe8;--rotulo:#d5d9e8;--fraco:#a0a9c4;--ouro:#ffc24b;--ouro2:#ffd27a;--marrom:#33301f;--azul:#6fb1f2;--ruim:#ff8b99;--mola:cubic-bezier(.2,.9,.25,1.15)}
+
+/* base */
+*{box-sizing:border-box}[hidden]{display:none!important}
+html{scrollbar-gutter:stable}
+body{margin:0;padding:4px 12px 28px;background:var(--fundo);color:var(--texto);font:15px/1.5 Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:var(--aceso);border-radius:9px;border:2px solid var(--fundo)}
+:focus-visible{outline:2px solid var(--ouro);outline-offset:2px}
+h2{margin:0 0 12px;font-size:16px;line-height:22px;font-weight:650}
+label{display:block;margin:0 0 4px;font-weight:600;color:var(--rotulo)}
+.muted{color:var(--fraco)}.small{font-size:14px}.num{font-variant-numeric:tabular-nums}
+.card{min-width:0;padding:20px;background:var(--cartao);border:1px solid var(--borda);border-radius:18px;animation:entra .4s cubic-bezier(.2,.7,.2,1) both}@keyframes entra{from{opacity:0;transform:translateY(10px)}}
+.foot{padding:24px 16px 32px}
+
+/* campos e botões */
+button,input:not([type=range]),select,textarea{font:inherit;color:var(--texto);background:var(--alto);border:1px solid var(--borda);border-radius:10px}
+button{padding:6px 16px;font-weight:600;cursor:pointer;transition:background .18s,border-color .18s,transform .2s var(--mola)}
+button:hover:not(:disabled){background:var(--toque);border-color:var(--ouro)}button:active:not(:disabled){transform:scale(.97)}button:disabled{opacity:.6;cursor:default}
+select{max-width:100%;padding:6px 8px}
+textarea{width:100%;padding:8px;resize:vertical;font:13px/19px Consolas,'Cascadia Mono',monospace}textarea:not(:focus){color:var(--fraco)}
+input[type=range]{width:100%;margin:16px 0 4px;accent-color:var(--ouro)}
+#poder-alvo,#poder-alvos,#cmp-nivel{padding:7px 12px;font-weight:600}#poder-alvo{width:112px}#poder-alvos{width:62px}#cmp-nivel{width:104px;text-align:center}
+.switch{display:inline-flex;gap:2px;padding:3px;background:var(--alto);border-radius:12px;overflow:hidden}
+.switch button{padding:6px 13px;border:0;border-radius:9px;background:none;font-size:13px;color:var(--fraco)}.switch button:hover:not(:disabled){background:var(--toque)}
+.switch button[aria-pressed=true]{background:var(--aceso);color:var(--texto)}.switch button:focus-visible{outline-offset:-2px}
+details{margin:12px 0;padding:8px 12px;background:var(--alto);border:1px solid var(--borda);border-radius:12px}summary{cursor:pointer;font-weight:600}
+
+/* escolher o Pokémon */
+.pkcontas{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.pkcontas button{padding:3px 11px;border-radius:99px;font-size:12.5px}
+.pkbusca{width:100%;padding:8px 12px}
+.pk{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;max-height:min(52vh,460px);margin:10px 0;padding:4px 2px;overflow:auto}
+.pk button{display:grid;justify-items:center;align-content:start;gap:2px;min-width:0;padding:8px 4px;border-radius:12px;font-size:12px;font-weight:400}.pk button:hover{transform:translateY(-3px)}
+.pkcontas button[aria-pressed=true],.pk button[aria-pressed=true]{background:var(--marrom);border-color:var(--ouro)}.pkcontas button[aria-pressed=true]{color:var(--ouro2)}
+.pk img{height:48px;max-width:100%;object-fit:contain;image-rendering:pixelated}
+.pk button b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pkcolar{margin:12px 0 0}.pkcolar textarea{margin-top:10px}.podererro{margin:6px 0 0;color:var(--ruim)}.podererro:empty{display:none}
+
+/* páginas em colunas */
+.ferr2{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:14px;align-items:start;padding:0 16px}.ferrcol{display:grid;gap:14px;min-width:0}.ferrcol>p{margin:0}
+
+/* Calculadora de poder */
+.linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.linha h2{flex:1 1 200px;margin:0;font-size:18px}.opcoes{margin-top:12px;color:var(--fraco)}.opcoes .switch{margin:0 14px 0 0}.opcoes label{margin:0;font-weight:400;color:var(--fraco)}
+.placas{display:grid;grid-template-columns:1fr 1fr;gap:14px}.placa{border-radius:18px;padding:20px;background:#3b2c12;border:1px solid #6d5220;display:grid;align-content:start}.placa.pvp{background:#1b3450;border-color:#2d5580}.placa b{font-size:34px;line-height:44px;font-weight:750;font-variant-numeric:tabular-nums}.placa span{font-size:13px;color:#e4dccb}.placa.pvp span{color:#cfdcec}
+.legenda{display:flex;gap:16px;margin:0 0 8px;color:var(--fraco)}.legenda i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--ouro);margin-right:7px}.legenda i.pvp{background:var(--azul)}
+.curvas{width:100%;height:150px;display:block;margin-bottom:12px}.curvas path{fill:none;stroke:var(--ouro);stroke-width:3;vector-effect:non-scaling-stroke}.curvas .pvp{stroke:var(--azul)}.curvas .alvo{stroke:var(--fraco);stroke-width:1.5;stroke-dasharray:4 5}
+.podertab{width:100%;font-size:14px;border-collapse:collapse;font-variant-numeric:tabular-nums}.podertab th,.podertab td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--fio)}.podertab td{white-space:nowrap}.podertab th{color:var(--fraco);font-weight:600;font-size:13px}.podertab th:first-child,.podertab td:first-child{text-align:left}.podertab .alvo td{background:var(--marrom);font-weight:600}.podertab .marca{margin-left:8px;font-size:12px;font-weight:600;color:var(--ouro2)}
+
+/* Comparar */
+.vs{padding:0 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:stretch}.cmpmeio{text-align:center}.cmpmeio h2{font-size:20px;line-height:28px}
+.lado{text-align:center;transition:border-color .3s}.lado.g{border-color:var(--ouro)}.lado>select{width:100%;margin:0 0 14px}.lado h2{font-size:19px;margin:6px 0 2px}.lado p{margin:0}.lado .pkcolar{text-align:left;margin-top:18px}
+.ladoarte{height:124px;display:grid;place-items:center}.ladoarte img{height:112px;max-width:100%;object-fit:contain;image-rendering:pixelated;animation:flutua 3.4s ease-in-out infinite}@keyframes flutua{50%{transform:translateY(-5px)}}
+.ladonums{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}.ladonums b{display:block;font-size:22px;line-height:30px;font-weight:700}.num{font-variant-numeric:tabular-nums}
+.cmpnivel{display:flex;justify-content:center;align-items:center;gap:8px;margin:0 0 12px}.cmpnivel label{margin:0;font-weight:400;color:inherit}
+.st{display:grid;grid-template-columns:minmax(0,1fr) 78px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;font-size:13px}.st>div{display:flex;align-items:center;gap:8px;min-width:0}.st>div:first-child{flex-direction:row-reverse}.st b{white-space:nowrap}.st>span{color:var(--fraco)}.st i{height:10px;border-radius:9px;background:var(--aceso);transition:width .6s var(--mola);max-width:62%}.st i.w{background:var(--ouro)}#cmp-troca{margin:14px 0 6px}
+@media (max-width:480px){.podertab{font-size:13px}.podertab th,.podertab td{padding:8px 3px}.podertab .marca{display:block;margin:0}}
+@media (max-width:860px){.ferr2,.vs{grid-template-columns:minmax(0,1fr)}.placa b{font-size:28px;line-height:36px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

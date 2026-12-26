@@ -1,0 +1,54 @@
+{
+  "name": "z-deck",
+  "version": "2.0.1",
+  "description": "Z Deck",
+  "license": "MIT",
+  "author": "dgomes04",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dgomes04/z-deck.git"
+  },
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "test": "node testes/rodar.js",
+    "test:telas": "node testes/telas.js"
+  },
+  "build": {
+    "appId": "com.zdeck.app",
+    "productName": "Z Deck",
+    "icon": "build/icon.png",
+    "files": [
+      "*.js",
+      "*.html",
+      "*.css",
+      "anterior.json",
+      "ferramentas/**/*",
+      "fontes/**/*",
+      "build/icon.png",
+      "build/discord.png",
+      "node_modules/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "guid": "01e2d48c-7bc5-5703-beca-ec7684325336",
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Z Deck"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  }
+}

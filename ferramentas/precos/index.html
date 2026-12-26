@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Precificador · Z Deck</title>
+<link rel="stylesheet" href="precos.css">
+</head>
+<body>
+<div class="topo"><h1>Precificador</h1><div class="seg" id="seg" role="group" aria-label="Parte do Precificador"><button data-v="um" aria-pressed="true">Avaliar um</button><button data-v="todos" aria-pressed="false">Quanto valem os meus</button></div><div class="seg ex" id="contas" role="group" aria-label="Conta" hidden></div></div>
+<p id="aviso" class="mu aviso" role="status">Lendo os Pokémon das suas contas…</p>
+
+<main id="um" hidden>
+  <div class="fila" id="fila" role="group" aria-label="Pokémon"></div>
+  <div class="busca" id="busca" hidden><input id="bq" type="search" placeholder="Buscar Pokémon desta conta" aria-label="Buscar Pokémon desta conta" autocomplete="off"><div class="gd" id="gd"></div></div>
+  <section class="aval" id="aval">
+    <div class="anun" id="anun" hidden></div>
+    <div class="cab"><img id="im" alt=""><div><div class="nome" id="nm"></div><p class="mu" id="at"></p><p class="mu sm" id="an" style="margin-top:4px" role="status"></p></div><div class="preco" id="px"><p class="an" id="rt"></p><div class="n" id="pr"></div><button class="bt cp" id="cp">Copiar preço</button></div></div>
+    <div id="com"><div class="regua" id="reg"></div><div class="leg mu sm"><span class="p">Vendas parecidas com o seu</span><span>Outras vendas da espécie</span></div></div>
+    <div class="pouco" id="pouco" hidden></div>
+    <p class="pq" id="pq"></p><div class="tres" id="tres" role="group" aria-label="Preço para anunciar"></div>
+  </section>
+  <div class="duas" id="duas"><section><div class="tt"><h2>Vendas mais parecidas</h2><button class="lk sm" id="vt">Ver todas</button></div><div id="vs"></div></section><section><div class="tt"><h2>À venda agora</h2><span class="mu sm">os mais baratos parecidos</span></div><div id="av"></div></section></div>
+</main>
+
+<main id="todos" hidden><div class="tab"><div class="tot"><span class="n" id="tn"></span><span class="mu" id="tt" role="status"></span></div><div id="ts"></div><button class="bt" id="mais" style="margin-top:14px">Avaliar mais</button><p class="mu sm" style="margin-top:14px">Clique em um Pokémon para ver as vendas que deram esse preço.</p></div></main>
+<script src="../catalogo/sprites.js" defer></script>
+<script src="conta.js" defer></script>
+<script src="precos.js" defer></script>
+</body>
+</html>

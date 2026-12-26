@@ -1,0 +1,21 @@
+name = "z-deck-avisos"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+APP_ID = "1583510478372741213" # identificação pública do aplicativo no Discord
+BLOQUEADOS = ""                # ids do Discord separados por vírgula, se alguém abusar
+
+# Segredos (nunca neste arquivo): DISCORD_TOKEN e CHAVE, com "wrangler secret put"
+
+[[ratelimits]]
+name = "LIMITE"
+namespace_id = "4781"
+simple = { limit = 12, period = 60 } # por pessoa
+
+[[ratelimits]]
+name = "LIMITE_IP"
+namespace_id = "4782"
+simple = { limit = 20, period = 60 } # conexões por endereço
