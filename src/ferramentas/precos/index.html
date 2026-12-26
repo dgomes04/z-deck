@@ -15,6 +15,7 @@
 <main id="um" hidden>
   <div class="fila" id="fila" role="group" aria-label="Pokémon"></div>
   <div class="busca" id="busca" hidden><input id="bq" type="search" placeholder="Buscar Pokémon desta conta" aria-label="Buscar Pokémon desta conta" autocomplete="off"><div class="gd" id="gd"></div></div>
+  <div class="busca" id="colar" hidden><label for="ct">Avaliar qualquer Pokémon, mesmo que não seja seu</label><p class="mu sm">No jogo, abra a ficha dele, use Copiar p/ ChatGPT e cole aqui.</p><textarea id="ct" rows="4" spellcheck="false" autocomplete="off"></textarea><p class="no sm" id="ce" role="status"></p></div>
   <section class="aval" id="aval">
     <div class="anun" id="anun" hidden></div>
     <div class="cab"><img id="im" alt=""><div><div class="nome" id="nm"></div><p class="mu" id="at"></p><p class="mu sm" id="an" style="margin-top:4px" role="status"></p></div><div class="preco" id="px"><p class="an" id="rt"></p><div class="n" id="pr"></div><button class="bt cp" id="cp">Copiar preço</button></div></div>
@@ -27,6 +28,7 @@
 
 <main id="todos" hidden><div class="tab"><div class="tot"><span class="n" id="tn"></span><span class="mu" id="tt" role="status"></span></div><div id="ts"></div><button class="bt" id="mais" style="margin-top:14px">Avaliar mais</button><p class="mu sm" style="margin-top:14px">Clique em um Pokémon para ver as vendas que deram esse preço.</p></div></main>
 <script src="../catalogo/sprites.js" defer></script>
+<script src="../js/ficha.js" defer></script>
 <script src="conta.js" defer></script>
 <script src="precos.js" defer></script>
 </body>

@@ -14,7 +14,7 @@ const meus = () => conta?.pokemons || [];
 
 // vendas + anúncios + conta, de um Pokémon. Guarda por 5 minutos
 async function avaliar(id, p, denovo) {
-  const k = `${id}|${p.id ?? 'an'}|${p.speciesId}|${p.level}|${p.quality}|${p.shiny ? 1 : 0}|${p.tmElemental || ''}|${p.tmAoe ? 1 : 0}`, g = contas_.get(k);
+  const k = `${id}|${p.id ?? 'an'}|${p.speciesId}|${p.level}|${p.quality}|${p.shiny ? 1 : 0}|${p.tmElemental || ''}|${p.tmAoe ? 1 : 0}|${Object.values(p.ivs || {})}|${Object.values(p.refino || {})}|${p.nota ?? ''}`, g = contas_.get(k);
   if (g && !denovo && Date.now() - g.lido < 5 * 6e4) return g;
   const v = await API.vendas(id, p.speciesId, p.shiny, denovo); if (v.error) return { error: v.error };
   const a = await API.anuncios(id, p); if (a.error) return { error: a.error };
@@ -25,14 +25,14 @@ async function avaliar(id, p, denovo) {
 // ---------- avaliar um ----------
 function pintarFila() {
   const l = meus().slice(0, FILA); if (pk && !anuncio && !l.includes(pk)) l.splice(FILA - 1, 1, pk);
-  $('fila').innerHTML = l.map((p) => `<button data-i="${meus().indexOf(p)}" aria-pressed="${p === pk}" title="${esc(p.especie)}, nível ${f(p.level)}">${img(p)}<span>${esc(p.especie)}</span></button>`).join('') + (meus().length > l.length ? `<button class="out" id="outro" aria-expanded="${!$('busca').hidden}">Outro Pokémon</button>` : '');
+  $('fila').innerHTML = l.map((p) => `<button data-i="${meus().indexOf(p)}" aria-pressed="${p === pk}" title="${esc(p.especie)}, nível ${f(p.level)}">${img(p)}<span>${esc(p.especie)}</span></button>`).join('') + (meus().length > l.length ? `<button class="out" id="outro" aria-expanded="${!$('busca').hidden}">Outro Pokémon</button>` : '') + `<button class="out" id="abreColar" aria-expanded="${!$('colar').hidden}">Colar ficha</button>`;
 }
 function pintarBusca() {
   const q = $('bq').value.trim().toLowerCase(), l = meus().filter((p) => `${p.especie} ${p.nome}`.toLowerCase().includes(q));
   $('gd').innerHTML = l.slice(0, 120).map((p) => `<button data-i="${meus().indexOf(p)}">${img(p)}<span>${esc(p.especie)}</span><span class="mu">nível ${f(p.level)}</span></button>`).join('') || '<p class="vaz">Nenhum Pokémon com esse nome.</p>';
 }
 async function escolher(p, an = null, denovo = false) {
-  const minha = ++vez; pk = p; anuncio = an; R = null; opcao = 'bom'; todasVendas = false; $('busca').hidden = true; pintarFila();
+  const minha = ++vez; pk = p; anuncio = an; R = null; opcao = 'bom'; todasVendas = false; $('busca').hidden = $('colar').hidden = true; pintarFila();
   const s = desenho(p); $('im').hidden = !s; if (s) $('im').src = s; $('nm').textContent = p.especie;
   $('at').textContent = [`Nível ${f(p.level)}`, `P${p.potencia}`, ...extras(p)].join(', ');
   $('an').textContent = 'Lendo as vendas no Mercado…'; $('aval').classList.add('lendo');
@@ -47,7 +47,7 @@ function pintar() {
   $('at').textContent = [`Nível ${f(pk.level)}`, a.nota != null && `nota ${f(a.nota, 1)}`, `P${pk.potencia}`, ...extras(pk)].filter(Boolean).join(', ');
   $('an').textContent = `${r.poucas ? r.todas.length ? 'Poucas vendas parecidas' : 'Nenhuma venda' : `${f(n)} vendas parecidas`} ${r.corte ? `entre ${f(r.todas.length)} vendas lidas` : 'nos últimos 30 dias'}${r.velho ? `, lidas ${ha(r.em)}` : ''}`;
   $('px').hidden = r.preco == null; $('com').hidden = !r.todas.length; $('duas').hidden = !r.todas.length && !r.ads.length;
-  const motivo = !anuncio && MOTIVO[r.motivo], txt = r.preco == null
+  const motivo = (!anuncio || anuncio.colada) && MOTIVO[r.motivo], txt = r.preco == null
     ? r.todas.length ? ['Sem vendas parecidas', 'Esta espécie vendeu, mas nenhuma venda chega perto da sua para dar um preço confiável. Veja abaixo as que existem.'] : ['Ninguém vendeu esta espécie em Gemas', `Não há vendas nos últimos 30 dias${pk.shiny ? ' do Shiny' : ''} para servir de base.`]
     : r.poucas ? ['Poucas vendas parecidas', `Só ${n} ${n > 1 ? 'servem' : 'serve'} de base. O preço é um ponto de partida: comece por ele e baixe se ninguém comprar.`] : null;
   $('pouco').hidden = !motivo && !txt; $('pouco').innerHTML = [motivo && `<b>${motivo}</b>`, txt && `<b>${txt[0]}</b><br><span class="mu">${txt[1]}</span>`].filter(Boolean).join('<br>');
@@ -77,16 +77,17 @@ function pedir() {
   const r = R; $('pq').hidden = r.preco == null; $('tres').hidden = r.opcoes.length < 2; pintarAnuncio();
   if (r.preco == null) return;
   const v = r.opcoes.find((o) => o[0] === opcao)?.[1] ?? r.preco, n = r.usa.length, ac = r.usa.filter((x) => x.p >= v).length;
-  $('rt').textContent = anuncio ? 'Preço bom' : MOTIVO[r.motivo] ? 'Valeria' : r.poucas ? 'Comece por' : 'Anuncie por'; if (anuncio && opcao !== 'bom') $('rt').textContent = NOMES[opcao][0];
+  $('rt').textContent = anuncio && !anuncio.colada ? 'Preço bom' : MOTIVO[r.motivo] ? 'Valeria' : r.poucas ? 'Comece por' : 'Anuncie por'; if (anuncio && !anuncio.colada && opcao !== 'bom') $('rt').textContent = NOMES[opcao][0];
   $('pr').innerHTML = `${f(v)} <small>Gemas</small>`; $('cp').textContent = 'Copiar preço'; $('cp').dataset.v = v; $('meu').style.left = r.x(v) + '%'; $('meu').dataset.t = f(v);
   const base = r.poucas ? n > 1 ? `é o meio das ${n} vendas mais próximas do seu` : 'é o valor da única venda próxima do seu' : `${ac} de ${n} parecidos venderam por ${f(v)} ou mais`;
-  const ads = r.semAnuncios ? '. Os anúncios de agora não puderam ser lidos' : r.barato == null ? ', e nenhum parecido está à venda agora' : `, e o mais barato à venda agora está por ${f(r.barato)}${anuncio ? '' : v < r.barato ? ', então o seu aparece antes' : v === r.barato ? ', o mesmo preço' : ', então o seu aparece depois'}`;
+  const ads = r.semAnuncios ? '. Os anúncios de agora não puderam ser lidos' : r.barato == null ? ', e nenhum parecido está à venda agora' : `, e o mais barato à venda agora está por ${f(r.barato)}${anuncio && !anuncio.colada ? '' : v < r.barato ? ', então o seu aparece antes' : v === r.barato ? ', o mesmo preço' : ', então o seu aparece depois'}`;
   $('pq').innerHTML = `<b>Por que esse preço:</b> <span class="mu">${base}${ads}.</span>`;
   $('tres').innerHTML = r.opcoes.map(([k, p]) => `<button data-e="${k}" aria-pressed="${k === opcao}"><span class="sm">${NOMES[k][0]}</span><b>${f(p)}</b><span class="mu sm">${NOMES[k][1]}</span></button>`).join('');
 }
 // anúncio que veio do botão "Avaliar" do Mercado
 function pintarAnuncio() {
   $('anun').hidden = !anuncio; if (!anuncio) return;
+  if (anuncio.colada) { $('anun').innerHTML = '<b>Ficha colada do jogo</b><button class="bt" id="fecharAn">Ver os meus</button>'; return; }
   const gemas = anuncio.moeda !== 'gold', p = Number(anuncio.preco); let t = '';
   if (!gemas) t = 'O Precificador só compara preços em Gemas.';
   else if (R?.preco != null) { const d = p / R.preco - 1, pc = Math.round(Math.abs(d) * 100); t = d <= -.1 ? `<b class="ok">${pc}% abaixo do preço bom</b>` : d < .1 ? '<b>No preço bom</b>' : `<b class="no">${pc}% acima do preço bom</b>`; }
@@ -112,22 +113,32 @@ async function avaliarTodos() {
 function ver(v) { vista = v; $('um').hidden = v !== 'um'; $('todos').hidden = v !== 'todos'; [...$('seg').children].forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === v)); if (v === 'todos') avaliarTodos(); else vezT++; }
 function usarConta(c, avalia = true) {
   conta = c; quantos = LOTE; [...$('contas').children].forEach((x) => x.setAttribute('aria-pressed', x.dataset.id === c.id)); guarda.por('precos.conta', c.id);
-  $('busca').hidden = true; $('bq').value = ''; if (avalia) escolher(meus()[0]); if (vista === 'todos') avaliarTodos();
+  $('busca').hidden = $('colar').hidden = true; $('bq').value = ''; if (avalia) escolher(meus()[0]); if (vista === 'todos') avaliarTodos();
 }
 async function receber(a) { // anúncio do Mercado
   if (!a?.ficha || !conta) return;
   const p = await API.especie({ ...a.ficha, id: undefined }); if (!p) return;
   p.anuncioId = a.id; if (vista !== 'um') ver('um'); escolher(p, a);
 }
+// ficha de qualquer Pokémon, colada do jogo
+let vezC = 0, esperaC = null;
+async function lerColada() {
+  const t = $('ct').value.trim(), minha = ++vezC; $('ce').textContent = ''; if (!t) return;
+  const r = C.daFicha(window.lerFicha(t), t); if (r.erro) { $('ce').textContent = r.erro; return; }
+  const p = await API.especie(r.p); if (minha !== vezC || $('colar').hidden) return;
+  if (!p) { $('ce').textContent = `Não conheço a espécie "${r.p.especieNome || '#' + r.p.speciesId}".`; return; }
+  $('ct').value = ''; escolher(p, { colada: true });
+}
 const clique = (el, fn) => { $(el).onclick = (e) => { const b = e.target.closest('button'); if (b) fn(b); }; };
 clique('seg', (b) => { if ($('aviso').hidden) ver(b.dataset.v); });
 clique('contas', (b) => usarConta(contas.find((c) => c.id === b.dataset.id)));
-clique('fila', (b) => { if (b.id !== 'outro') return escolher(meus()[+b.dataset.i]); $('busca').hidden = !$('busca').hidden; b.setAttribute('aria-expanded', !$('busca').hidden); if (!$('busca').hidden) { pintarBusca(); $('bq').focus(); } });
+clique('fila', (b) => { if (b.id === 'abreColar') { $('busca').hidden = true; $('colar').hidden = !$('colar').hidden; pintarFila(); $($('colar').hidden ? 'abreColar' : 'ct').focus(); return; } if (b.id !== 'outro') return escolher(meus()[+b.dataset.i]); $('colar').hidden = true; $('busca').hidden = !$('busca').hidden; pintarFila(); $('outro').focus(); if (!$('busca').hidden) { pintarBusca(); $('bq').focus(); } });
 clique('gd', (b) => escolher(meus()[+b.dataset.i])); $('bq').oninput = pintarBusca;
 clique('tres', (b) => { opcao = b.dataset.e; pedir(); });
 clique('ts', (b) => { ver('um'); escolher(meus()[+b.dataset.i]); });
 clique('pouco', (b) => { if (b.id === 'denovo') escolher(pk, anuncio, true); });
 clique('anun', (b) => { if (b.id === 'fecharAn') escolher(meus()[0]); });
+$('ct').oninput = () => { clearTimeout(esperaC); esperaC = setTimeout(lerColada, 300); };
 $('vt').onclick = () => { todasVendas = !todasVendas; listas(); };
 $('mais').onclick = () => { quantos += LOTE; avaliarTodos(); };
 $('cp').onclick = async () => { try { await navigator.clipboard.writeText($('cp').dataset.v); $('cp').textContent = 'Copiado'; } catch { $('cp').textContent = 'Não deu para copiar'; } };

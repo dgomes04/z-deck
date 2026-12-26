@@ -1,6 +1,6 @@
 # Plano de testes: Precificador
 
-Automático: `node testes/precos.test.js` (30 casos). "Cópia" = conferido na cópia do app, com um Mercado de mentira.
+Automático: `node testes/precos.test.js` (38 casos). "Cópia" = conferido na cópia do app, com um Mercado de mentira.
 
 | Parte | Situação | Esperado | Onde |
 | --- | --- | --- | --- |
@@ -21,6 +21,11 @@ Automático: `node testes/precos.test.js` (30 casos). "Cópia" = conferido na c�
 | Tela | Nome de vendedor com código HTML | Aparece como texto | cópia |
 | Tela | "Avaliar" do Mercado, com a tela aberta ou fechada, em Gemas e em ouro | Compara, ou avisa que só compara Gemas | cópia |
 | Tela | Pokémon que o Mercado não aceita | Avisa e fica fora da soma | cópia |
+| Ficha colada | Qualquer Pokémon, em português, inglês ou espanhol | Avalia e mostra "Ficha colada do jogo" | automático e cópia |
+| Ficha colada | Outland, em que o jogo escreve o número da espécie comum | O nome manda | automático e cópia |
+| Ficha colada | Anúncio antigo sem os IVs, ou lendário sem nota | Usa o que veio | automático e cópia |
+| Ficha colada | Vazia, cortada em qualquer ponto, outro texto ou espécie nova | Explica o motivo e não avalia | automático e cópia |
+| Ficha colada | Colar outra logo em seguida, ou escolher um dos seus antes de terminar | Só a última escolha aparece | cópia |
 | Tela | 400 px de largura | Sem rolagem para o lado | cópia |
 
 ## Falta conferir com uma conta de verdade

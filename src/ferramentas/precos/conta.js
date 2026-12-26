@@ -44,6 +44,16 @@
     if (!poucas) { if (rapido < bom) opcoes.push(['rapido', rapido]); opcoes.push(['bom', bom]); if (pressa > bom) opcoes.push(['pressa', pressa]); }
     return { preco: bom, de: redondo(de), ate: redondo(ate), usa, todas: l, ads, barato, poucas, cede, opcoes };
   }
+  // ficha copiada do jogo, já lida por lerFicha → { p } pronto para avaliar, ou { erro }. Anúncio antigo vem sem os IVs: vale a nota escrita.
+  // A linha do TM AoE é a última com dados: sem ela, o texto veio cortado
+  const STATS = ['hp', 'atk', 'def', 'spAtk', 'spDef', 'speed'], entre = (v, a, b) => num(v) && v >= a && v <= b;
+  function daFicha(f, texto) {
+    if (!f?.nome && !f?.id) return { erro: 'Não achei o Pokémon nesse texto. Copie a ficha inteira pelo botão "Copiar p/ ChatGPT" do jogo.' };
+    const ivs = f.ivs || {}, tem = STATS.filter((k) => entre(ivs[k], 1, 32)).length;
+    if (!/^\s*[-*]?\s*(TM AoE|AoE TM)\s*:/mi.test(texto) || !entre(f.level, 1, 2e5) || !entre(f.potencia, 1, 5) || (Object.keys(ivs).length && tem < 6)) return { erro: 'A ficha parece cortada. Copie de novo e cole inteira.' };
+    const q = entre(f.quality, .8, 1.8) ? f.quality : null;
+    return { p: { speciesId: f.id, especieNome: f.nome, level: f.level, potencia: f.potencia, quality: q, shiny: !!f.shiny, ivs: tem === 6 && q ? ivs : null, refino: f.refino || {}, nota: entre(f.nota, 0, 10) ? f.nota : null, tmElemental: f.zmove || null, tmAoe: !!f.aoe } };
+  }
   // em que a venda é diferente do seu, em palavras
   function diferenca(alvo, v) {
     const f = (n, c = 0) => n.toLocaleString('pt-BR', { maximumFractionDigits: c }), s = [];
@@ -53,6 +63,6 @@
     for (const [k, n] of [['z', 'Z-Move'], ['aoe', 'AoE']]) if (alvo[k] !== undefined && v[k] !== undefined && !!alvo[k] !== !!v[k]) s.push(`${v[k] ? 'com' : 'sem'} ${n}`);
     const t = s.join(', ') || 'igual ao seu'; return t[0].toUpperCase() + t.slice(1);
   }
-  const API = { K, precificar, distancia, quantil, redondo, abaixoDe, diferenca, PERTO, MINIMO };
+  const API = { K, precificar, distancia, quantil, redondo, abaixoDe, daFicha, diferenca, PERTO, MINIMO };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else raiz.Precos = API;
 })(typeof window !== 'undefined' ? window : globalThis);

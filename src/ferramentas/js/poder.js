@@ -37,7 +37,7 @@
  const especies = new Map((window.PI_ESPECIES || []).map(e => [e.id, e]));
  // texto da ficha (o do botão "Copiar p/ ChatGPT") → {pk, e} ou {erro}
  function daFicha(texto) {
-  const f = window.lerFicha(texto), e = especies.get(f.id) || [...especies.values()].find(x => f.nome && x.n.toLowerCase() === f.nome.toLowerCase());
+  const f = window.lerFicha(texto), e = [...especies.values()].find(x => f.nome && x.n.toLowerCase() === f.nome.toLowerCase()) || especies.get(f.id); // o nome manda: nos de Outland o jogo escreve o número da espécie comum
   if (!e) return { erro: f.nome ? `Não conheço a espécie "${f.nome}".` : 'Não achei a espécie. Cole a ficha inteira.' };
   if (!f.level) return { erro: 'Não achei o nível na ficha.' };
   if (!KEYS.every(k => f.ivs[k])) return { erro: 'Faltam os IVs. Cole a ficha inteira, com a tabela de stats.' };

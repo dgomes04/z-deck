@@ -333,7 +333,11 @@ ipcMain.handle('ferramentas:guardar', (_e, a) => { anuncioPendente = a || null; 
 ipcMain.handle('ferramentas:pendente', () => { const a = anuncioPendente; anuncioPendente = null; return a; });
 // só a espécie "de verdade" serve pras páginas (o apelido da Name Tag não)
 const comEspecie = (p) => { const e = especies().get(Number(p?.speciesId)); return e ? { ...p, especie: e.n } : null; };
-ipcMain.handle('ferramentas:ficha', (_e, f) => comEspecie(f));
+// ficha colada: o nome manda, porque nos de Outland o jogo escreve o número da espécie comum
+ipcMain.handle('ferramentas:ficha', (_e, f) => {
+  const n = String(f?.especieNome || '').trim().toLowerCase(), e = n && [...especies().values()].find((x) => x.n.toLowerCase() === n);
+  return comEspecie(e ? { ...f, speciesId: e.id } : f);
+});
 ipcMain.handle('ferramentas:pokemons', async () => {
   try { return (await naTela('window.listarPokemons ? window.listarPokemons() : []')).map(c => ({ ...c, pokemons: c.pokemons.map(comEspecie).filter(Boolean) })); } catch { return []; }
 });

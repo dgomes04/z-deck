@@ -53,7 +53,7 @@ window.lerVendas = (id, esp, sh) => naFila(id, async () => {
   return { em: Date.now(), corte, porPagina, paginas, linhas: l.map(([f, p, em], i) => ({ em, p, ...linhaCurta(f, notas[i][0]) })) };
 });
 window.lerAnuncios = (id, esp, pk) => naFila(id, async () => {
-  const [[nota, motivo]] = await comNotas(id, [pk], esp), nv = Number(pk.level) || 1;
+  const [[calc, m]] = await comNotas(id, [pk], esp), nota = calc ?? pk.nota ?? null, motivo = calc == null && m === 'nota' ? null : m, nv = Number(pk.level) || 1;
   // só a vizinhança dele: os mais baratos da espécie inteira quase nunca são parecidos
   const faixas = { nivelMin: Math.max(1, Math.floor(nv * .7)), nivelMax: Math.ceil(nv * 1.42), ...(nota != null ? { notaMin: Math.max(0, nota - .8).toFixed(1), notaMax: Math.min(10, nota + .9).toFixed(1) } : {}) };
   const alvo = linhaCurta(pk, nota), r = await window.pedirPvp(id, 'anuncios', { especie: esp.id, sh: !!pk.shiny, faixas });
