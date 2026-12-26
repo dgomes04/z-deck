@@ -42,3 +42,25 @@ Situação em 26/12/2026: **pronto**. Os automáticos passam e a tela foi confer
 | 23 | Nome de canal com símbolos | Aparece como texto | A |
 | 24 | Ver saldos: abrir, e a linha se atualizar | Continua aberta | A, C |
 | 25 | Janela estreita | Sem cortes | C |
+
+## Preço de cada canal
+
+Cada canal define quanto cobra. O app lê a lista do canal, sem clicar em nada, guarda por 1 hora e resgata quando o saldo cobre
+aquele preço mais a reserva. O que vale no fim é o preço escrito no cartão da recompensa.
+
+| # | Caso | Esperado | Tipo |
+|---|---|---|---|
+| P1 | Canal cobra 200 e há 250 | Resgata | A |
+| P2 | Dois canais com preços diferentes | A linha mostra o de cada um | A |
+| P3 | Preço do canal com reserva | Espera os dois somados | A |
+| P4 | Canal mais caro que o de costume | Não abre a recompensa à toa | A |
+| P5 | Conferências seguidas | Lê o preço uma vez por hora | A |
+| P6 | O canal sobe o preço depois da leitura | Não gasta, lê de novo e mostra o novo | A |
+| P7 | A lista não carrega | Usa o último preço ou o de costume | A |
+| P8 | Só há pacotes de 3h ou 5h | Usa o mais barato | A |
+| P9 | Recompensa parecida, desligada ou em bits | Não conta como preço | A |
+| P10 | Preços no resgate | Vão para a escolha da recompensa | A |
+| P11 | Captura com preço próprio | Não usa o do XP | A |
+| P12 | Reabrir o app na espera | O preço continua na linha | A |
+| P13 | Kick sem preço lido | Usa 200, o de costume lá | A |
+| P14 | Lista de preços dos sites de verdade | Lida em 3 lives abertas, Twitch e Kick | C |

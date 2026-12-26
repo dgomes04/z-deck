@@ -108,7 +108,7 @@ async function lerSaldos() {
       await Promise.race([wv.loadURL(urlOf(c)).catch(() => { /* páginas que redirecionam dão erro mas carregam */ }), sleep(20e3)]); // um arquivo pendurado não para a leitura
       let b = null;
       for (const fim = Date.now() + POINTS_WAIT; Date.now() < fim && b == null;) { await sleep(1500); b = await runJa(wv, pageReadPoints, c.platform, 8e3).catch(() => null); }
-      if (b != null) { setPoints(c, b); save(); }
+      if (b != null) { setPoints(c, b); save(); await lerPrecos(wv, c); }
     }
   } finally {
     document.getElementById('pointsScanner')?.remove(); saldoLendo = null;

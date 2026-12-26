@@ -139,8 +139,9 @@ function pendencias() {
   if (votos.length) out.push(['star', 'Voto liberado', `Em ${nomes(votos.map(a => a.name))}`, 'Votar', () => abrirVotosLiberados()]);
   for (const p of PLATFORMS) {
     const l = boostState[p]; if (autoDe(p) || !Array.isArray(l) || l.find(x => typeOf(x.name) === 'xp')?.time) continue;
-    const c = cfg.channels.filter(c => c.platform === p && pointsOf(c)?.balance >= BOOSTS.xp.cost).sort((a, b) => pointsOf(b).balance - pointsOf(a).balance)[0];
-    if (c) out.push(['gift', `Bônus de XP acabou na ${platName(p)}`, `300 pontos em ${c.name} renovam por 1 h`, 'Resgatar', () => openRedeem(c)]);
+    const c = cfg.channels.filter(c => c.platform === p && pointsOf(c)?.balance >= precoDe(c, 'xp').custo).sort((a, b) => pointsOf(b).balance - pointsOf(a).balance)[0];
+    const pr = c && precoDe(c, 'xp');
+    if (c) out.push(['gift', `Bônus de XP acabou na ${platName(p)}`, `${fmt(pr.custo)} pontos em ${c.name} renovam por ${pr.h} h`, 'Resgatar', () => openRedeem(c)]);
   }
   return out;
 }

@@ -99,7 +99,7 @@ async function lerResgates(me) {
     if (rg !== me) return;
     if (!lista) throw new Error(saldo != null ? 'O saldo apareceu, mas a lista de recompensas não.' : 'A página do canal não carregou em 90 segundos. Confira a internet ou feche algumas lives.');
     if (saldo != null) { setPoints(me.c, saldo); save(); }
-    me.saldo = saldo;
+    me.saldo = saldo; if (lista.length) guardarPrecos(me.c, lista);
     me.lista = lista.filter(r => r.title && !r.bits && (r.ligada || rgDoJogo(r.title)))
       .map(r => ({ ...r, title: rgTitulo(r.title) }))
       .sort((a, b) => !!rgMotivo(a) - !!rgMotivo(b) || a.cost - b.cost); // repetidas no canal: a que funciona vem primeiro

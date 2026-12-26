@@ -1,10 +1,11 @@
 // Aba PokeIdle: lê o tempo dos boosts no jogo e resgata automaticamente nas lives da grade.
 
 const BOOSTS = {
-  xp:      { label: 'XP',          cost: 300,  title: 'Bônus +15% XP PokeIdle',       match: /XP/i },
+  xp:      { label: 'XP',          cost: 300,  kick: 200, title: 'Bônus +15% XP PokeIdle',       match: /XP/i },
   capture: { label: 'Captura',     cost: 500,  title: 'Bônus de +15% Capture Boost',  match: /Capture/i },
   lure:    { label: 'Shiny Boost', cost: 1000, title: 'Bônus de +15% Shiny Boost', antigo: 'Bônus de +15% Secret Lure', match: /Shiny|Lure/i },
 };
+const custoComum = (p, k) => (p === 'kick' && BOOSTS[k].kick) || BOOSTS[k].cost; // preço de costume, enquanto o do canal não foi lido
 const CHECK_MIN = 5;          // conferir a cada 5 min
 const ATTEMPT_WAIT = 8 * 60e3; // depois de resgatar, espera o PokeIdle atualizar
 const CHANNEL_BLOCK = 30 * 60e3;
@@ -302,21 +303,44 @@ async function saldoAgora(wv, p) {
   for (const fim = Date.now() + SALDO_ESPERA; ;) { const b = await runJa(wv, pageReadPoints, p, 8e3).catch(() => null); if (b != null || Date.now() >= fim) return b; await sleep(1500); }
 }
 
+// cada canal define o próprio preço (XP por 200, 300…). A lista vem da própria página, sem clicar em nada, e vale 1 h.
+// cfg.precos: { canal: { at, xp: { 1: 200, 3: 600 }, … } } (horas -> pontos)
+const PRECO_VALE = 3600e3;
+const titulosDe = (k) => [1, 3, 5, 10].flatMap(h => [BOOSTS[k].title, BOOSTS[k].antigo].filter(Boolean).map(t => ({ h, t: h === 1 ? t : `${t} (${h}h)` }))); // 1h e os pacotes; alguns canais têm o nome antigo
+function guardarPrecos(c, lista) {
+  const limpo = (t) => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase(), o = { at: Date.now() };
+  for (const k of Object.keys(BOOSTS)) for (const { h, t } of titulosDe(k)) {
+    const r = lista.find(x => x && !x.bits && x.ligada !== false && limpo(x.title) === limpo(t) && x.cost > 0);
+    if (r) (o[k] ||= {})[h] ??= r.cost;
+  }
+  (cfg.precos ||= {})[key(c)] = o; save();
+}
+async function lerPrecos(wv, c) {
+  if (Date.now() - (cfg.precos?.[key(c)]?.at || 0) < PRECO_VALE) return;
+  const lista = await (c.platform === 'twitch' ? runJa(wv, pageTwitchRewards, null, 8e3) : runJa(wv, pageKickRewards, c.name.toLowerCase(), 8e3)).catch(() => null);
+  if (Array.isArray(lista) && lista.length) guardarPrecos(c, lista); // não leu: continua com o último preço conhecido
+}
+// o menor preço que renova esse bônus no canal: { h, custo }. Sem preço conhecido, o de costume
+function precoDe(c, k) {
+  const l = Object.entries(cfg.precos?.[key(c)]?.[k] || {}).map(([h, custo]) => ({ h: +h, custo })).sort((a, b) => a.custo - b.custo || a.h - b.h);
+  return l[0] || { h: 1, custo: custoComum(c.platform, k) };
+}
+
 // tenta resgatar numa página de canal já carregada. Retorna 'done' (resgatou ou você cancelou) ou 'skip' (tenta outro).
 // v junta o que foi visto na rodada: { saldos: [{ c, s }], erro }
 async function redeemOn(wv, channel, p, k, where, v) {
   const b = BOOSTS[k], ch = channel.name;
   let r;
-  // a recompensa de 1h e os pacotes (alguns canais só têm os pacotes de 3h, 5h e 10h)
-  const opcoes = [1, 3, 5, 10].flatMap(h => [b.title, b.antigo].filter(Boolean).map(t => ({ h, c: b.cost * h, t: h === 1 ? t : `${t} (${h}h)` }))); // alguns canais podem ter o nome antigo
-  try { r = await prepararResgate(wv, p, { title: b.title, cost: b.cost, opcoes }); }
+  const guardados = cfg.precos?.[key(channel)]?.[k] || {}, opcoes = titulosDe(k).map(o => ({ ...o, c: guardados[o.h] ?? b.cost * o.h }));
+  try { r = await prepararResgate(wv, p, { title: b.title, cost: Math.min(b.cost, precoDe(channel, k).custo), opcoes }); } // quem decide é o preço que está no cartão
   catch (e) { r = { error: 'a página não respondeu' }; }
   if (r.balance != null && window.setPoints) { setPoints(channel, r.balance); save(); }
   if (r.error) {
     // canal travou esse boost (espera, limite por live…): deixa ele de lado por 30 min só pra esse boost
     if (r.travado) travados[p + ':' + k + ':' + key(channel)] = Date.now() + CHANNEL_BLOCK;
     if (/^poucos pontos/.test(r.error)) { // faltar ponto não é erro: vai para a linha da espera
-      if (r.balance != null) v.saldos.push({ c: ch, s: r.balance });
+      if (/pacotes/.test(r.error) && cfg.precos?.[key(channel)]) cfg.precos[key(channel)].at = 0; // o preço subiu: lê de novo
+      if (r.balance != null && !v.saldos.some(x => x.c === ch)) v.saldos.push({ c: ch, s: r.balance });
       if (/pacotes/.test(r.error)) travados[p + ':' + k + ':' + key(channel)] = Date.now() + CHANNEL_BLOCK; // só vende pacotes maiores
       return 'skip';
     }
@@ -350,7 +374,7 @@ async function redeemOn(wv, channel, p, k, where, v) {
 }
 
 async function tryRedeem(p, k) {
-  const b = BOOSTS[k], reserva = Number(cfg.settings.boost.reserva) || 0, alvo = b.cost + reserva, v = { saldos: [], erro: 0 };
+  const b = BOOSTS[k], reserva = Number(cfg.settings.boost.reserva) || 0, v = { saldos: [], erro: 0 };
   // 1º: as lives abertas na grade
   const abertas = slots[p].filter(s => s.channel && s.wv), cands = abertas.filter(s => livre(p, k, s.channel)); let carregando = false;
   for (const s of cands) {
@@ -358,7 +382,8 @@ async function tryRedeem(p, k) {
     if (saldo == null) { // tenta de novo na próxima, em silêncio; se continuar, vai pelo outro jeito, que diz o motivo
       semSaldo[id] = (semSaldo[id] || 0) + 1; if (semSaldo[id] < SEM_SALDO_MAX) { carregando = true; continue; }
     } else {
-      delete semSaldo[id]; v.saldos.push({ c: s.channel.name, s: saldo }); if (window.setPoints) { setPoints(s.channel, saldo); save(); }
+      delete semSaldo[id]; await lerPrecos(s.wv, s.channel);
+      const alvo = precoDe(s.channel, k).custo + reserva; v.saldos.push({ c: s.channel.name, s: saldo, a: alvo }); if (window.setPoints) { setPoints(s.channel, saldo); save(); }
       if (saldo < alvo) continue;
     }
     if (await redeemOn(s.wv, s.channel, p, k, '', v) === 'done') return;
@@ -367,17 +392,16 @@ async function tryRedeem(p, k) {
   if (await tryRedeemElsewhere(p, k, v)) return;
   if (carregando && !v.erro && !v.saldos.length) return; // as páginas ainda não mostraram nada: não dá para dizer que faltam pontos
   const motivo = v.erro ? 'canal' : v.saldos.length ? 'pontos' : abertas.length ? 'descanso' : 'live';
-  if (!esperar(p, k, { motivo, saldos: v.saldos, alvo, reserva })) return; // já estava esperando: a linha foi atualizada, sem outro aviso
-  avisar('bonus', motivo === 'pontos' ? 'Bônus sem pontos' : 'Bônus sem renovar', `${b.label} acabou na ${platName(p)} e ${motivo === 'pontos' ? `nenhum canal tem pontos suficientes (${alvo})` : 'nenhum canal conseguiu renovar'}. Continuo tentando.`, { key: 'nopts:' + p + k, everyMin: 60, cor: 'err' });
+  if (!esperar(p, k, { motivo, saldos: v.saldos, alvo: custoComum(p, k) + reserva, reserva })) return; // já estava esperando: a linha foi atualizada, sem outro aviso
+  avisar('bonus', motivo === 'pontos' ? 'Bônus sem pontos' : 'Bônus sem renovar', `${b.label} acabou na ${platName(p)} e ${motivo === 'pontos' ? 'nenhum canal tem pontos suficientes' : 'nenhum canal conseguiu renovar'}. Continuo tentando.`, { key: 'nopts:' + p + k, everyMin: 60, cor: 'err' });
 }
 
 async function tryRedeemElsewhere(p, k, v) {
-  const b = BOOSTS[k];
   const open = new Set(slots[p].filter(s => s.channel).map(s => key(s.channel)));
   const cands = cfg.channels
     .filter(c => c.platform === p && !open.has(key(c)) && livre(p, k, c))
     .map(c => ({ c, bal: window.pointsOf ? pointsOf(c)?.balance : null }))
-    .filter(x => x.bal != null && x.bal >= b.cost + (Number(cfg.settings.boost.reserva) || 0))
+    .filter(x => x.bal != null && x.bal >= precoDe(x.c, k).custo + (Number(cfg.settings.boost.reserva) || 0))
     .sort((x, y) => y.bal - x.bal)
     .slice(0, 5);
   if (!cands.length) return false;
@@ -393,6 +417,7 @@ async function tryRedeemElsewhere(p, k, v) {
         ready = await runJa(wv, pageReadPoints, p, 8e3).catch(() => null);
       }
       if (ready == null) { v.erro++; umaVez(p, k, `${c.name} (${platName(p)}): a página não carregou o saldo.`); continue; }
+      await lerPrecos(wv, c); if (ready < precoDe(c, k).custo + (Number(cfg.settings.boost.reserva) || 0)) { setPoints(c, ready); save(); continue; }
       if (await redeemOn(wv, c, p, k, ', aba escondida', v) === 'done') return true;
     }
     return false;

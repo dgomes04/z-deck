@@ -1,6 +1,6 @@
 // Espera por pontos na Atividade: cada bônus que não pôde ser renovado ocupa uma linha só, que se atualiza no lugar até
 // renovar. Fica num item comum da lista, com o campo esp: { id: 'kick:xp', desde, alvo, reserva, canais: { nome: saldo },
-// hist: [{ t, c, s }], fim, sub }. (docs/plano-testes-espera-pontos.md)
+// precos: { nome: de quanto precisa }, hist: [{ t, c, s }], fim, sub }. (docs/plano-testes-espera-pontos.md)
 const ESP_HIST = 300, ESP_FOLGA = 3 * 3600e3;
 const espTit = (p, k) => `${BOOSTS[k].label} na ${platName(p)}`;
 const espAberta = (id) => logItens.find(x => x.esp && x.esp.id === id && !x.esp.fim);
@@ -9,7 +9,7 @@ const espMudou = () => { logSalvar ||= setTimeout(guardarLog, 1000); renderLog()
 const ESP_MSG = { pontos: 'esperando pontos', live: 'esperando uma live abrir', canal: 'esperando um canal liberar' };
 
 function espSaldos(e, saldos, t = Date.now()) {
-  for (const { c, s } of saldos) { if (e.canais[c] !== s) e.hist.push({ t, c, s }); e.canais[c] = s; }
+  for (const { c, s, a } of saldos) { if (a) (e.precos ||= {})[c] = a; if (e.canais[c] !== s) e.hist.push({ t, c, s }); e.canais[c] = s; }
   if (e.hist.length > ESP_HIST) e.hist.splice(0, e.hist.length - ESP_HIST);
 }
 // não deu para renovar agora: abre a linha da espera ou atualiza a que já existe. Devolve true quando é uma espera nova
@@ -55,6 +55,7 @@ function juntarEsperas() {
     if (!x.esp || x.esp.fim) continue;
     const a = vistas.get(x.esp.id); if (!a) { vistas.set(x.esp.id, x); continue; }
     a.msg = x.msg; a.esp.alvo = x.esp.alvo ?? a.esp.alvo; a.esp.reserva = x.esp.reserva ?? a.esp.reserva;
+    if (x.esp.precos) a.esp.precos = { ...a.esp.precos, ...x.esp.precos };
     for (const h of x.esp.hist) if (h.e) a.esp.hist.push(h); else espSaldos(a.esp, [h], h.t);
     fora.add(x);
   }
@@ -100,7 +101,7 @@ function esperasAntigas() {
 
 function linhaEspera(x, hora) {
   const e = x.esp, id = `e-${e.id}-${e.desde}`, ab = logAbertos.has(id), cs = Object.entries(e.canais).sort((a, b) => b[1] - a[1]), de = (t) => logDia(t) === logDia(x.t) ? hora(t) : `${new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${hora(t)}`;
-  const sub = e.fim ? e.sub : [...cs.slice(0, 3).map(([c, s]) => `${c} tem ${fmt(s)}${e.alvo ? ` de ${fmt(e.alvo)}` : ''}`), cs.length > 3 ? `e mais ${cs.length - 3}` : '', e.reserva ? `guardando ${fmt(e.reserva)}` : ''].filter(Boolean).join(' · ');
+  const sub = e.fim ? e.sub : [...cs.slice(0, 3).map(([c, s]) => `${c} tem ${fmt(s)}${e.precos?.[c] || e.alvo ? ` de ${fmt(e.precos?.[c] || e.alvo)}` : ''}`), cs.length > 3 ? `e mais ${cs.length - 3}` : '', e.reserva ? `guardando ${fmt(e.reserva)}` : ''].filter(Boolean).join(' · ');
   const cls = x.cor === 'err' ? 'err' : x.cor === 'ok' ? 'ok' : e.fim ? '' : 'esp', h = ab ? e.hist.slice(-40).reverse() : [];
   return `<div class="atv" data-k="${id}"><div class="li"><span class="icq ${cls}" title="${TIPOS[x.k].n}">${ic(TIPOS[x.k].ic)}</span><span class="gr"><b>${escHub(x.tit)}</b> ${escHub(x.msg)}${sub ? `<span class="mu sm sub">${escHub(sub)}</span>` : ''}</span>${e.hist.length ? `<button class="bt" data-rep="${id}" aria-expanded="${ab}">${ab ? 'Ocultar' : 'Ver saldos'}</button>` : ''}<time class="mu sm num">${e.fim ? '' : 'desde '}${hora(x.t)}</time></div>${e.hist.length ? `<div class="rep ${ab ? 'ab' : ''}"><div>${h.map(y => `<p class="sm mu"><span class="num">${de(y.t)}</span> ${escHub(y.c)}: ${y.e ? escHub(y.e) : `${fmt(y.s)} pontos`}</p>`).join('')}${ab && e.hist.length > 40 ? `<p class="sm mu">e mais ${e.hist.length - 40}</p>` : ''}</div></div>` : ''}</div>`;
 }
