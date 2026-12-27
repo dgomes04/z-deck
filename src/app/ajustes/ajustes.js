@@ -35,47 +35,8 @@ const pesosHtml = () => `<div class="pes" role="group" aria-label="Peso no compu
 
 // uma linha por automação: nome, como está agora e a chave. Clicar abre o detalhe por conta
 const autoLinha = (id, icone, nome, txt, dentro = '<div class="auc num"></div>') => `<div class="au" data-au="${id}" data-op="${nome}"><div class="aul"><button class="aub" aria-expanded="false" aria-controls="aud-${id}"><span class="tli">${ic(icone)}</span><b>${nome}</b><span class="est num"></span>${ic('right')}</button><label class="sw"><input type="checkbox" id="${id}" aria-label="${nome}"><i></i></label></div><div class="aud" id="aud-${id}"><div><div class="aui">${dentro}<p class="mu sm">${txt}</p></div></div></div></div>`;
-// Repor itens: uma frase por item ("quando restar X, completar até Y") e o estoque de cada conta
-const REPOR_NOMES = { bola: 'Pokébola', pocao: 'Poção', revive: 'Revive' };
-const reporHtml = () => Object.entries(REPOR_NOMES).map(([k, n]) => `<div class="rit" data-rt="${k}"><div class="rfr"><select data-rc="item" aria-label="${n}"></select><span>Quando restar</span><input data-rc="min" inputmode="numeric" maxlength="5" aria-label="${n}: repor quando restar"><span>completar até</span><input data-rc="max" inputmode="numeric" maxlength="5" aria-label="${n}: completar até"></div><label class="sw"><input type="checkbox" data-rc="on" aria-label="Repor ${n}"><i></i></label><span class="rcu mu sm num"></span></div>`).join('') +
-  '<div class="rfr rgu"><span>Sempre guardar</span><input id="reporGuardar" inputmode="numeric" maxlength="15" aria-label="Ouro que nunca é gasto em cada conta"><span>de ouro em cada conta</span></div><div class="auc num" id="reporContas"></div>';
-const reporOpcoes = (k) => k !== 'bola' ? REPOR_ITENS[k].map(([, n, p]) => [n, p]) : Object.values(tileInfo).find(i => i?.loja)?.loja || [];
-function pintarRepor() {
-  const r = reporCfg(), foco = document.activeElement, por = (e, v) => { if (e !== foco && e.value !== v) e.value = v; };
-  $('autoRepor').checked = !!r.ligado;
-  for (const k of Object.keys(REPOR_NOMES)) {
-    const x = r[k], e = document.querySelector(`[data-rt="${k}"]`), c = (n) => e.querySelector(`[data-rc="${n}"]`), ops = reporOpcoes(k), preco = ops.find(o => o[0] === x.item)?.[1];
-    e.classList.toggle('off', !x.on); c('on').checked = x.on;
-    if (c('item') !== foco) { pintar(c('item'), (ops.some(o => o[0] === x.item) ? ops : [[x.item], ...ops]).map(([n]) => `<option value="${escHub(n)}">${escHub(n)}</option>`).join('')); por(c('item'), x.item); }
-    por(c('min'), fmt(x.min)); por(c('max'), fmt(x.max));
-    e.querySelector('.rcu').textContent = preco ? `Cada reposição custa perto de ${fmt((x.max - x.min) * preco)} de ouro por conta.` : '';
-  }
-  por($('reporGuardar'), fmt(r.guardar));
-  pintar($('reporContas'), cfg.settings.pokeAccounts.map(a => `<div><b>${escHub(a.name)}</b>${Object.keys(REPOR_NOMES).map(k => { const e = reporEstoque(tileInfo[a.id], k); return `<span class="sm rln ${!e?.usa ? 'mu' : e.qtd <= r[k].min ? 'warn' : ''}"><span>${escHub(r[k].item)}</span><span>${!e ? '–' : e.usa ? fmt(e.qtd) : 'Não usa'}</span></span>`; }).join('')}</div>`).join(''));
-}
-function mudarRepor(ev) {
-  const r = reporCfg(), e = ev.target, num = (teto) => Math.min(teto, Number(e.value.replace(/\D/g, '')) || 0);
-  if (e.id === 'autoRepor') r.ligado = e.checked;
-  else if (e.id === 'reporGuardar') { r.guardar = num(1e12); e.value = fmt(r.guardar); }
-  else {
-    const x = r[e.closest('[data-rt]')?.dataset.rt], c = e.dataset.rc; if (!x) return;
-    if (c === 'on') { x.on = e.checked; if (x.on) r.ligado = true; } else if (c === 'item') x.item = e.value;
-    else { x[c] = num(9999); if (c === 'min') x.min = Math.min(x.min, 9998); if (x.max <= x.min) { if (c === 'max') x.max = x.min + 1; else x.max = Math.min(9999, x.min + 1); } e.value = fmt(x[c]); }
-  }
-  save(); pintarAuto();
-}
-const horaOvo = (t) => new Date(t).toLocaleString('pt-BR', { ...(new Date(t).toDateString() === new Date().toDateString() ? {} : { day: '2-digit', month: '2-digit' }), hour: '2-digit', minute: '2-digit' });
 // cada uma devolve [resumo, [[conta, situação, classe]]]
 const AUTO = {
-  autoRepor(accs) {
-    const l = ['bola', 'pocao', 'revive'].filter(reporLiga), baixo = accs.filter(a => l.some(k => { const e = reporEstoque(tileInfo[a.id], k); return e?.usa && e.qtd <= reporCfg()[k].min; })).length;
-    return [!l.length ? 'Escolha um item' : baixo ? `Acabando em ${baixo} conta${baixo > 1 ? 's' : ''}` : `${l.length} de 3 itens`, null];
-  },
-  autoOvos(accs) {
-    const l = accs.map(a => [a, ovosEstado[a.id]?.info]), lidas = l.filter(([, o]) => o), fins = lidas.filter(([, o]) => o.fim).map(([, o]) => o.fim), n = lidas.reduce((t, [, o]) => t + o.total - o.livres, 0);
-    return [lidas.some(([, o]) => o.erro) ? 'Uma conta não conseguiu' : fins.length ? `Próximo às ${horaOvo(Math.min(...fins))}` : n ? `${n} chocando` : lidas.length ? 'Sem ovo na mochila' : 'Esperando as contas',
-      l.map(([a, o]) => { const c = o ? o.total - o.livres : 0; return [a.name, !o ? '–' : o.erro ? `Não deu: ${o.erro}` : c ? `${c} de ${o.total} chocando${o.mochila ? `, ${o.mochila} na mochila` : ''}` : o.mochila ? `${o.mochila} na mochila` : 'Sem ovo', o?.erro ? 'warn' : c ? 'ok' : '']; })];
-  },
   ajVoto(accs) {
     const l = accs.map(a => [a, votoInfo[a.id]]), n = l.filter(([, v]) => votoLiberado(v)).length, falta = (v) => v.esperaMs - (Date.now() - v.em), esp = l.filter(([, v]) => v?.ativo && !votoLiberado(v) && falta(v) > 0).map(([, v]) => falta(v));
     return [n ? `Liberado em ${n} conta${n > 1 ? 's' : ''}` : esp.length ? `Próximo em ${horasTxt(Math.min(...esp))}` : 'Esperando as contas', l.map(([a, v]) => [a.name, !v || v.erro ? '–' : !v.ativo ? 'Voto desligado' : votoLiberado(v) ? 'Liberado' : falta(v) > 0 ? `Em ${horasTxt(falta(v))}` : '–', votoLiberado(v) ? 'ok' : ''])];
@@ -85,7 +46,6 @@ const AUTO = {
 let autoAberta = null;
 function pintarAuto() {
   if (!cfg?.settings?.pokeAccounts) return;
-  pintarRepor();
   for (const [id, f] of Object.entries(AUTO)) {
     const e = document.querySelector(`[data-au="${id}"]`); if (!e) return;
     const on = $(id).checked, [txt, contas] = f(cfg.settings.pokeAccounts), ab = autoAberta === id;
@@ -103,11 +63,9 @@ const SECOES = {
     ajFixa('clock', 'Conferir as lives', 'De quanto em quanto tempo.', ajSel('interval', 'Conferir as lives', [[15, 'A cada 15 s'], [30, 'A cada 30 s'], [60, 'A cada 1 min'], [120, 'A cada 2 min']], 'baixo')) + '</div>'],
   avisos: ['Avisos', `<div class="fx wrap" style="margin-bottom:16px"><p class="mu gr">Arraste cada aviso para onde ele deve chegar, ou clique nele para escolher.</p><button class="bt" id="avTeste">Enviar teste</button><span class="fx sm" data-op="Som nos avisos">Com som <label class="sw"><input type="checkbox" id="avisoSom" aria-label="Som nos avisos"><i></i></label></span></div><div class="nota" id="avNota"><span class="gr">O Discord ainda não está conectado. Até lá, nada chega por ele.</span><button class="bt a" data-sec="discord">Conectar</button></div><div id="avFaixas"></div>`],
   sozinho: ['Automações', '<div class="cx aus">' +
-    autoLinha('autoRepor', 'box', 'Repor itens', 'Compra na loja do jogo, só com ouro. Só o que a automação do jogo usa em cada conta.', reporHtml()) +
-    autoLinha('autoOvos', 'sparkles', 'Chocar ovos', 'Começa pelo Shiny, depois P4, P3 e P2. Nunca compra chocadeira.') +
     autoLinha('ajVoto', 'star', 'Abrir o voto', 'Só abre a janela. O clique em votar é seu.') +
     autoLinha('ajBau', 'chest', 'Pegar baús da Twitch', 'Nas lives que estão tocando.') + '</div>'],
-  extensoes: ['Extensões', '<p class="mu">Feitas por outras pessoas da comunidade. O Z Deck só liga nas suas contas.</p><div class="exs" id="extLista"></div>'],
+  extensoes: ['Extensão /hunt', '<p class="mu">Feita por outra pessoa da comunidade. O Z Deck só liga nas suas contas.</p><div class="exs" id="extLista"></div>'],
   discord: ['Discord', '<div id="dcLinha"></div>'],
   contas: ['Logins', '<div class="tls">' + ajFixa('cards', 'PokeIdle', '<span id="ajPoke"></span>', '<button class="bt baixo" id="ajVerContas">Ver contas</button>') +
     ajFixa('m:twitch', 'Twitch', '<span class="acct-st">verificando…</span>', '<button class="bt baixo" id="loginTwitch">Entrar</button>', 'id="acctTwitch"') + ajFixa('m:kick', 'Kick', '<span class="acct-st">verificando…</span>', '<button class="bt baixo" id="loginKick">Entrar</button>', 'id="acctKick"') +
@@ -118,10 +76,10 @@ const SECOES = {
 };
 $('cc').innerHTML = `<div data-pag="mesa" class="mc"><section class="cx c7"><div class="fx"><h2 class="gr">Peso no computador</h2><button class="bt" data-sec="peso">Ajuste fino</button></div>${pesosHtml()}</section>
   <button class="abre c5" data-sec="avisos"><h2>Avisos</h2><span class="pil2">${['shiny', 'conta', 'drop'].map((k, i) => `<span style="--k:${i}">${ic(AVISO_DE[k][0])}${AVISO_DE[k][1]}</span>`).join('')}</span><span class="mu" id="mesaAvisos"></span></button>
-  <button class="abre c4" data-sec="sozinho"><span class="tli">${ic('bolt')}</span><h2>Automações</h2><span class="mu">Repor itens, chocar ovos, pegar baús</span></button>
+  <button class="abre c4" data-sec="sozinho"><span class="tli">${ic('bolt')}</span><h2>Automações</h2><span class="mu">Abrir o voto e pegar baús</span></button>
   <button class="abre c4" data-sec="discord"><span class="tli" id="mesaDcI">${ic('chat')}</span><h2>Discord</h2><span class="mu" id="mesaDc"></span></button>
   <button class="abre c4" data-sec="contas"><span class="tli">${ic('user')}</span><h2>Logins</h2><span class="mu">PokeIdle, Twitch e Kick</span></button>
-  <button class="abre c4" data-sec="extensoes"><span class="tli">${ic('puzzle')}</span><h2>Extensões</h2><span class="mu">/hunt e Rotom Sniper</span></button>
+  <button class="abre c4" data-sec="extensoes"><span class="tli">${ic('puzzle')}</span><h2>Extensão /hunt</h2><span class="mu">Para a troca automática de hunt</span></button>
   <button class="abre fina c8" data-sec="app"><span class="tli">${ic('settings')}</span><span class="gr"><h2>O app</h2><span class="mu">Animações, início com o Windows, som, versão e créditos</span></span>${ic('right')}</button></div>` +
   Object.entries(SECOES).map(([k, [, h]]) => `<div data-pag="${k}" hidden>${h}</div>`).join('') + '<div data-pag="achados" class="cx" hidden></div>';
 
@@ -153,7 +111,7 @@ function pintarAjustes() {
   if (!cfg?.settings?.pokeAccounts) return;
   const s = cfg.settings, accs = s.pokeAccounts, dentro = accs.filter(contaBoa).length, n = (b) => Object.keys(AVISO_DE).filter(k => avisoOnde(k) & b).length;
   $('ajPoke').textContent = `${dentro} de ${accs.length} conta${accs.length === 1 ? '' : 's'} conectada${accs.length === 1 ? '' : 's'}`;
-  $('ajVoto').checked = s.votoAuto !== false; $('autoOvos').checked = s.autoOvos !== false; $('leveFora').checked = !!s.leveFora; $('limparNaRecarga').checked = s.limparNaRecarga !== false;
+  $('ajVoto').checked = s.votoAuto !== false; $('leveFora').checked = !!s.leveFora; $('limparNaRecarga').checked = s.limparNaRecarga !== false;
   $('avisoSom').checked = s.avisoSom !== false; $('ajAnima').checked = s.animacoes !== false; $('ajBau').checked = !!s.autoBonus;
   $('avNota').hidden = !!dc.pronto; $('mesaAvisos').textContent = `${n(1)} no computador, ${n(2)} no Discord`;
   $('mesaDc').textContent = dc.pronto ? 'Conectado' : 'Conecte com um clique, sem token'; $('mesaDcI').className = 'tli' + (dc.pronto ? ' vale' : ''); $('mesaDcI').innerHTML = ic(dc.pronto ? 'check' : 'chat');
@@ -299,9 +257,7 @@ function vigiarPontos(agora = Date.now()) {
   $('cfb').oninput = () => procurarOpcao($('cfb').value);
   liga('leveFora', v => { s.leveFora = v; }); liga('limparNaRecarga', v => { s.limparNaRecarga = v; }); liga('avisoSom', v => { s.avisoSom = v; });
   liga('ajAnima', v => { s.animacoes = v; document.body.classList.toggle('calmo', !v); });
-  liga('autoOvos', v => { s.autoOvos = v; if (v) ovosAgora(); blog(`Chocar ovos sozinho ${v ? 'ligado' : 'desligado'}.`, '', 'sistema'); });
   liga('ajVoto', v => { s.votoAuto = v; renderVotoMenu(); });
-  document.querySelector('[data-au="autoRepor"]').onchange = mudarRepor;
   liga('ajBau', v => { $('autoBonus').checked = v; $('autoBonus').onchange(); });
   document.body.classList.toggle('calmo', s.animacoes === false);
   $('ajInicio').onchange = async () => { $('ajInicio').checked = await window.api.inicioDefinir($('ajInicio').checked); };

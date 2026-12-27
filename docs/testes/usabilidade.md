@@ -13,6 +13,11 @@
 | Menu | Cada item abre a tela certa e marca onde você está |
 | 12 telas em 1440 × 800 e 760 × 560 | Contraste, letra de 12 px ou mais, texto cortado, botão sem nome, alvo de 24 px, sobra para o lado, id repetido |
 | Vista Foco | Só a conta escolhida aparece |
+| Guias | Abre o site no navegador com um clique, com o menu aberto ou recolhido, e pela busca; o app continua na mesma tela |
+| Apoiar | O QR Code e o botão levam para a mesma página, o navegador só abre com o clique, e a janela é legível nos dois tamanhos |
+| Trocar de tela com tudo aberto | Nenhuma opção aberta em Configurações continua visível em Início, Contas, Lives ou Atividade |
+| Menu da conta, com o mouse | Tornar principal, Fechar, Abrir e Renomear fazem o que dizem |
+| Tirar do hub | Cancelar mantém; confirmar tira na hora do Início, do menu do lado e de Contas, e continua assim ao reabrir; a única conta não sai |
 | Teclado | Nada clicável só com o mouse; Ctrl K acha, abre e fecha devolvendo o foco |
 | Perguntas | O foco não sai para trás; Esc ou clicar fora é "não" |
 | Configurações | Procurar uma opção acha, e avisa quando não há |
@@ -31,6 +36,16 @@
 | "Prefiro num canal do meu servidor" não parecia abrir | Ganhou a seta |
 | "Ver todas", no Precificador, era baixo demais para clicar | Mais alto |
 | Primeira abertura: era preciso apagar "Principal" para dar o nome | O texto já vem selecionado |
+
+## O que foi achado e corrigido em 27/12/2026
+
+| Problema | Correção |
+| --- | --- |
+| Tirar do hub, Fechar conta e outras opções do menu não faziam nada com o mouse | O menu se fechava sozinho quando o foco passava de um botão para outro, antes do clique valer. Só fecha ao clicar fora, com Esc ou ao sair da janela |
+| A conta tirada continuava no Início e no menu do lado | As duas telas mudam na hora |
+| Uma automação aberta ficava por cima das outras telas | O que está aberto some junto com a tela |
+
+O teste antigo chamava as funções direto, sem o mouse, e por isso não viu os dois primeiros.
 
 ## Com uma pessoa (uns 15 minutos)
 

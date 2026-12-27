@@ -1,10 +1,10 @@
-// Extensões da comunidade (/hunt e Rotom Sniper): o Z Deck baixa da loja oficial do Chrome, confere a assinatura e guarda
+// Extensão /hunt, da comunidade: o Z Deck baixa da loja oficial do Chrome, confere a assinatura e guarda
 // uma cópia em %APPDATA%. Se a pessoa já usa a extensão no Brave, Chrome ou Edge, a versão mais nova das duas é a que vale.
 const { app, net } = require('electron');
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 
-const IDS = { hunt: 'mhnplloljgchpfpcpbhmcokmnefodjnh', rotom: 'olccbpdjdkbfgondiiaicmlifhbcggmk' };
-const MAX = 40e6; // nenhuma das duas chega perto disso
+const IDS = { hunt: 'mhnplloljgchpfpcpbhmcokmnefodjnh' };
+const MAX = 40e6; // ela nem chega perto disso
 const raiz = () => path.join(app.getPath('userData'), 'extensoes');
 const LOJA = (id, resposta) => `https://clients2.google.com/service/update2/crx?response=${resposta}&prodversion=${process.versions.chrome}&acceptformat=crx3&x=id%3D${id}%26uc`;
 
@@ -33,7 +33,7 @@ function icone(k) {
     return arq.startsWith(dir + path.sep) && /\.png$/i.test(arq) ? 'data:image/png;base64,' + fs.readFileSync(arq).toString('base64') : null;
   } catch { return null; }
 }
-const lista = () => Object.fromEntries(Object.keys(IDS).map(k => { const f = achar(k); return [k, f ? { versao: f.v.split('_')[0], nossa: f.nossa, icone: icone(k), sem: k === 'hunt' ? estado().sem : [] } : null]; }));
+const lista = () => Object.fromEntries(Object.keys(IDS).map(k => { const f = achar(k); return [k, f ? { versao: f.v.split('_')[0], nossa: f.nossa, icone: icone(k), sem: estado().sem } : null]; }));
 
 // ---------- pacote da loja (CRX3) ----------
 // campos de um protobuf simples: [[número, bytes]]
@@ -128,6 +128,15 @@ function remover(k) {
 function huntNaConta(conta, on) { if (!/^poke(-\d+)?$/.test(conta)) return false; const e = estado(); e.sem = e.sem.filter(x => x !== conta); if (!on) e.sem.push(conta); gravar(e); return true; }
 // ao abrir o app: tira versões antigas (nenhuma está em uso ainda). Depois, uma vez por dia, vê se há versão nova; ela vale na próxima abertura
 function arrumar() {
+  // extensões que o app não usa mais: a cópia, a marca de removida e o que elas guardaram dentro de cada conta
+  const sobra = (n) => /^[a-p]{32}$/.test(n) && !Object.values(IDS).includes(n), ler = (d) => { try { return fs.readdirSync(d); } catch { return []; } }, some = (...p) => { try { fs.rmSync(path.join(...p), { recursive: true, force: true }); } catch { /* em uso: fica para a próxima */ } };
+  for (const n of ler(raiz())) if (sobra(n)) some(raiz(), n);
+  const e = estado(), velhas = Object.keys(e.fora).filter((k) => !IDS[k]); if (velhas.length) { for (const k of velhas) delete e.fora[k]; gravar(e); }
+  const contas = path.join(app.getPath('userData'), 'Partitions');
+  for (const c of ler(contas)) if (/^poke(-\d+)?$/.test(c)) {
+    for (const g of ['Local Extension Settings', 'Sync Extension Settings', 'Managed Extension Settings']) for (const n of ler(path.join(contas, c, g))) if (sobra(n)) some(contas, c, g, n);
+    for (const n of ler(path.join(contas, c, 'IndexedDB'))) if (/^chrome-extension_([a-p]{32})_/.test(n) && sobra(n.slice(17, 49))) some(contas, c, 'IndexedDB', n);
+  }
   for (const [k, id] of Object.entries(IDS)) {
     const pasta = path.join(raiz(), id), l = versoes(pasta, true).sort((a, b) => compara(b.v, a.v));
     try { for (const n of fs.readdirSync(pasta)) if (estado().fora[k] || n !== l[0]?.v) fs.rmSync(path.join(pasta, n), { recursive: true, force: true }); } catch { /* sem cópia */ }

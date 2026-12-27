@@ -34,49 +34,6 @@ const platName = (p) => p === 'twitch' ? 'Twitch' : 'Kick';
 
 // ---------- funções que rodam dentro das páginas ----------
 
-// PokeIdle: abre "Bônus Twitch" / "Bônus na Kick", lê os boosts e fecha
-async function pageReadBoosts() {
-  const wait = (ms) => new Promise(r => setTimeout(r, ms));
-  const close = async (modal) => {
-    const x = [...modal.querySelectorAll('button, [role=button]')].find(b => /^[✕×xX]$/.test((b.innerText || '').trim()) || /fech|close/i.test(b.className + (b.getAttribute('aria-label') || '')));
-    if (x) x.click();
-    for (const t of [document, window]) t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
-    for (let i = 0; i < 10 && modal.isConnected && modal.offsetParent; i++) await wait(150);
-  };
-  const out = {};
-  // o botão da barra lateral muda de cara ("Bônus na Kick" / "Kick ao vivo · assista"); acha pelo jeito mais tolerante:
-  // classe da plataforma (.twitch/.kick ou .tw-ativo/.kk-ativo) e, se não achar, pelo texto
-  const achaBotao = (p) => {
-    const bs = [...document.querySelectorAll('button')];
-    return bs.find(b => b.classList.contains(p === 'twitch' ? 'tw-ativo' : 'kk-ativo'))
-      || bs.find(b => b.classList.contains('tr-ativo') && b.classList.contains(p))
-      || bs.find(b => b.offsetParent && (b.innerText || '').length < 40 && (p === 'twitch' ? /twitch/i : /kick/i).test(b.innerText || '') && /b[ôo]nus|ao vivo|assist/i.test(b.innerText || ''));
-  };
-  const visiveis = () => [...document.querySelectorAll('.vt-modal')].filter(m => m.offsetParent && m.querySelector('.kk-rec'));
-  for (const [p, modalSel] of [['twitch', '.vt-modal.tw-modal'], ['kick', '.vt-modal.kk-modal']]) {
-    const btn = achaBotao(p);
-    if (!btn) { out[p] = { error: 'botão de bônus não encontrado (está logado no PokeIdle?)' }; continue; }
-    let modal = document.querySelector(modalSel);
-    if (!modal || !modal.offsetParent) btn.click();
-    // aceita a janela da plataforma pela classe; se a classe mudou, a única janela de bônus visível
-    const pega = () => { const m = document.querySelector(modalSel); if (m && m.offsetParent && m.querySelector('.kk-rec')) return m; const v = visiveis(); return v.length === 1 ? v[0] : null; };
-    for (let i = 0; i < 25 && !(modal = pega()); i++) await wait(200);
-    if (!modal) { out[p] = { error: 'janela de bônus não abriu' }; continue; }
-    await wait(600); // deixa os tempos atualizarem
-    out[p] = [...modal.querySelectorAll('.kk-rec')].map(e => {
-      const estado = (e.querySelector('.kk-rec-estado')?.innerText || '').trim();
-      return {
-        name: (e.querySelector('.kk-rec-nome')?.innerText || '').trim(),
-        active: e.classList.contains('ativo'),
-        // ativo mostra "7h 4m"; inativo mostra "1H POR RESGATE"
-        time: e.classList.contains('ativo') && !/resgate/i.test(estado) && /\d+\s*[hms]/i.test(estado) ? estado : null,
-      };
-    });
-    await close(modal);
-  }
-  return out;
-}
-
 // Twitch, fase 1: abre o mercado, acha a recompensa, abre a tela de confirmação
 async function pageTwitchPrepare({ title, cost, opcoes }) {
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -281,12 +238,11 @@ function pageBoostsEu() {
     return [['xp', 'XP'], ['captura', 'Capture Boost'], ['shiny', 'Shiny Boost']].map(([k, name]) => { const r = Number(p.bonus?.[k] || 0) - agora; return { name, time: r > 0 ? tempo(r) : null }; }); };
   return { twitch: de(e.twitch), kick: de(e.kick) };
 }
-async function readBoosts(manual = false) {
+// só lê o que o jogo já mandou: nenhuma janela do jogo é aberta, nem quando você pede a conferência
+async function readBoosts() {
   if (!pokeWv) return false;
   const wv = pokeWv;
-  let r = await runIn(wv, pageBoostsEu, null, 15e3).catch(() => null);
-  // sem os dados, só a conferência pedida por você abre a tela de bônus do jogo
-  if (!r && manual && !leveLigado(wv)) r = await withLock(wv, () => withDesktop(wv, () => runIn(wv, pageReadBoosts))).catch(() => null);
+  const r = await runIn(wv, pageBoostsEu, null, 15e3).catch(() => null);
   boostState = r ? { ...r, at: new Date() } : { twitch: { error: 'a conta principal ainda não carregou' }, kick: { error: 'a conta principal ainda não carregou' }, at: new Date() };
   renderBoostTable();
   return !!r;
@@ -444,7 +400,7 @@ async function boostCycle(manual = false) {
   boostBusy = true;
   $('bCheck').disabled = true;
   try {
-    await readBoosts(manual);
+    await readBoosts();
     reverEsperas();
     const s = cfg.settings.boost;
     for (const p of ['twitch', 'kick']) {
@@ -596,7 +552,6 @@ async function pageTileInfo() {
     bolas: eu.balls ? (window.__plBolas || Object.keys(eu.balls).map(id => ({ id: +id, nome: 'Bola ' + id }))).map(b => ({
       id: b.id, nome: b.nome, qtd: Number(eu.balls[b.id] || 0), usa: (eu.automation?.ballIds || []).includes(b.id),
     })) : null,
-    loja: window.__plLoja?.bolas.filter(b => b.preco > 0).map(b => [b.nome, b.preco]) || null,
     autoBola: eu.automation ? !!(eu.automation.autoBallSemParar || eu.automation.autoBallAteCapturar || eu.automation.autoBall) : null,
     // revives e poções, um por um (quantos tem e se a automação usa)
     suprimentos: eu.items ? [[205, 'Revive', 'revive'], [206, 'Max Revive', 'revive'], [200, 'Small Potion', 'pocao'], [201, 'Great Potion', 'pocao'],
@@ -739,7 +694,6 @@ function avisoBolas(id, i) {
   if (!i.bolas || !i.autoBola || i.login || i.outra) return;
   const usadas = i.bolas.filter(b => b.usa);
   const total = (usadas.length ? usadas : i.bolas).reduce((t, b) => t + b.qtd, 0);
-  if (total === 0 && reporCuida(id, i, 'bola')) return; // a compra automática resolve
   if (total === 0 && !bolasAvisadas[id]) {
     bolasAvisadas[id] = true;
     const nomes = (usadas.length ? usadas : i.bolas).map(b => b.nome).join(', ');
@@ -754,7 +708,6 @@ async function refreshTileInfo() {
     if (pokeViews[id] !== wv) continue; // a conta foi fechada no meio da leitura
     if (i) i.parada = farmParada(id, i);
     if (i) avisoBolas(id, i);
-    if (i && window.reporConta) reporConta(id, i); // roda sozinha (tem trava por conta)
     if (i) i.lidoEm = Date.now();
     tileInfo[id] = i;
     pokeHealth(id, wv, i);
@@ -819,7 +772,6 @@ function setPokeFull(tile) {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.ptile.full')) setPokeFull(null); });
 
 const pokeTiles = {}; // id -> quadro da conta (existe mesmo com a conta fechada; pokeViews só tem as abertas)
-let rotomIcone = null;
 function buildPokeHub() {
   const accs = cfg.settings.pokeAccounts;
   const view = $('pokeView');
@@ -833,12 +785,12 @@ function buildPokeHub() {
     const isMain = cfg.settings.pokeMain === a.id;
     tile.classList.toggle('main', isMain);
     tile.querySelector('.star').innerHTML = isMain ? ic('star') : '';
-    tile.querySelector('[data-a=snipe]').classList.toggle('on', !!a.snipe);
     pintarHunt(a); pokeSom(a); pintarLeve(a);
   });
   pokeWv = pokeViews[cfg.settings.pokeMain] || null;
   $('pokeAdd').hidden = accs.length >= MAX_ACCOUNTS; // já tem 4 contas (o máximo do jogo): some
   applyPokeLayout();
+  renderPokeCards(); pintarLado(); // Início e menu do lado mostram as mesmas contas
 }
 
 // ---------- o quadro de cada conta: a barra com os controles e, embaixo, o jogo ----------
@@ -853,7 +805,6 @@ function criarQuadro(a) {
       <span class="halvo" hidden><input data-a="alvo" placeholder="Larvitar" maxlength="40" aria-label="Pokémon que esta conta vai farmar"><button data-a="alvook" class="accent">Farmar</button></span></span>
     ${bt('conferir', 'huntver', 'Conferir a hunt agora', 'so-foco')}
     <span class="zoom so-foco">${bt('zmenos', 'minus', 'Diminuir')}<button class="zt" data-a="znormal" title="Voltar a 100%">100%</button>${bt('zmais', 'plus', 'Aumentar')}</span>
-    <button class="iconbtn sm rotom" data-a="snipe" title="Abrir o Rotom Sniper desta conta" aria-label="Abrir o Rotom Sniper desta conta">${rotomIcone ? `<img src="${rotomIcone}" alt="">` : ic('target')}</button>
     <button class="iconbtn sm som" data-a="som"></button><button class="iconbtn sm leve" data-a="leve"></button>
     ${bt('reload', 'refresh', 'Recarregar', 'so-foco')}${bt('full', 'fullscreen', 'Tela cheia')}</div>
     <div class="fech"><b>Conta fechada</b><span>Não está farmando. O login continua salvo.</span><button data-a="abrir" class="accent">Abrir conta</button></div>`;
@@ -871,7 +822,6 @@ function criarQuadro(a) {
   q('mais').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); menuConta(a.id, r.right - 215, r.bottom + 4); };
   q('conferir').onclick = () => checkNowAccount(a.id);
   q('reload').onclick = () => recarregarConta(a.id);
-  q('snipe').onclick = () => openSnipe(a.id);
   q('full').onclick = () => setPokeFull(tile.classList.contains('full') ? null : tile);
   q('fullx').onclick = () => setPokeFull(null);
   q('leve').onclick = () => escolherLeve(a, !leveDe(a));
@@ -930,6 +880,12 @@ function criarJogo(a, tile) {
   tile.appendChild(wv);
   pokeViews[a.id] = wv;
 }
+// o que o app sabia da página que saiu
+function esquecerConta(id) {
+  for (const m of [tileInfo, pokeHealthState, mortoDesde, carregadaEm, shinyLast]) delete m[id];
+  if (typeof huntState !== 'undefined') delete huntState[id];
+  if (uso) delete uso.porConta[id];
+}
 // × da aba: encerra a página e limpa só o cache. Login, configurações e contadores da sessão ficam.
 async function fecharConta(id) {
   const a = cfg.settings.pokeAccounts.find(x => x.id === id), wv = pokeViews[id];
@@ -937,10 +893,7 @@ async function fecharConta(id) {
   const tile = pokeTiles[id];
   if (tile.classList.contains('full')) setPokeFull(null);
   a.fechada = true; a.leveVolta = false; save();
-  delete pokeViews[id]; wv?.remove();
-  for (const m of [tileInfo, pokeHealthState, mortoDesde, carregadaEm, shinyLast]) delete m[id];
-  if (typeof huntState !== 'undefined') delete huntState[id];
-  if (uso) delete uso.porConta[id];
+  delete pokeViews[id]; wv?.remove(); esquecerConta(id);
   tile.querySelector('.sdot').className = 'sdot'; tile.querySelector('.tinfo').textContent = ''; tile.querySelector('.ttime').textContent = '';
   buildPokeHub(); renderPokeCards();
   blog(`${a.name}: conta fechada. Ela para de farmar até você abrir de novo.`, '', 'conta');
@@ -960,17 +913,25 @@ function focarConta(id) { cfg.settings.pokeSel = id; save(); applyPokeLayout(); 
 async function tirarConta(a) {
   if (cfg.settings.pokeAccounts.length === 1) { toast('alert', 'Não deu para tirar', 'Precisa ter pelo menos uma conta.'); return; }
   if (!await perguntar(`Tirar ${a.name} do Z Deck?`, 'O login dela fica salvo se você adicionar de novo.', 'Tirar conta')) return;
+  if (!cfg.settings.pokeAccounts.includes(a) || cfg.settings.pokeAccounts.length === 1) return; // mudou enquanto a pergunta estava aberta
+  if (pokeTiles[a.id]?.classList.contains('full')) setPokeFull(null);
   cfg.settings.pokeAccounts = cfg.settings.pokeAccounts.filter(x => x.id !== a.id);
   if (cfg.settings.pokeMain === a.id) cfg.settings.pokeMain = cfg.settings.pokeAccounts[0].id;
-  save(); buildPokeHub();
+  save(); buildPokeHub(); esquecerConta(a.id);
+  blog(`${a.name}: conta tirada do Z Deck. O login continua salvo.`, '', 'conta');
 }
 // botão direito na aba (ou na barra da conta): o que se usa de vez em quando
+let fecharMenuConta = null;
 function menuConta(id, x, y) {
-  document.getElementById('menuConta')?.remove();
+  fecharMenuConta?.();
   const a = cfg.settings.pokeAccounts.find(c => c.id === id), m = document.createElement('div');
   if (!a) return;
+  // tira os ouvintes antes do menu: ao sair da página, o botão em foco também avisa que perdeu o foco
+  const QUANDO = ['mousedown', 'keydown', 'blur'], fecha = fecharMenuConta = () => { fecharMenuConta = null; for (const t of QUANDO) window.removeEventListener(t, sair, true); m.remove(); };
+  // o foco passando de um botão do menu para outro também chega aqui como blur: só fecha se foi a janela que perdeu o foco
+  const sair = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : e.type === 'blur' ? e.target === window : !m.contains(e.target)) fecha(); };
   m.id = 'menuConta'; m.className = 'menuF';
-  const it = (icn, txt, fn, cls = '') => { const bt = document.createElement('button'); bt.className = cls; bt.innerHTML = ic(icn) + txt; bt.onclick = () => { m.remove(); fn(); }; m.append(bt); };
+  const it = (icn, txt, fn, cls = '') => { const bt = document.createElement('button'); bt.className = cls; bt.innerHTML = ic(icn) + txt; bt.onclick = () => { fecha(); fn(); }; m.append(bt); };
   if (a.fechada) it('play', 'Abrir conta', () => abrirFechada(id));
   else {
     it('refresh', 'Recarregar', () => recarregarConta(id));
@@ -980,14 +941,12 @@ function menuConta(id, x, y) {
   if (!a.fechada) it('user', 'Votar', () => abrirVoto(id));
   it('pencil', 'Renomear', () => { focarConta(id); mostrarTela('contas'); setTimeout(() => { const inp = pokeTiles[id].querySelector('input'); inp.focus(); inp.select(); }, 60); });
   if (cfg.settings.pokeMain !== id) it('star', 'Tornar principal', () => { cfg.settings.pokeMain = id; save(); buildPokeHub(); blog(`Conta principal agora é ${a.name}.`); });
-  if (a.snipe) it('x', 'Desligar o Rotom', () => stopSnipe(id));
   if (!a.fechada) it('x', 'Fechar conta', () => fecharConta(id));
   it('trash', 'Tirar do hub', () => tirarConta(a), 'danger');
   document.body.append(m);
   m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, x)) + 'px'; m.style.top = Math.max(8, Math.min(innerHeight - m.offsetHeight - 8, y)) + 'px';
   m.querySelector('button').focus();
-  const sair = (e) => { if (e.type === 'keydown' && e.key !== 'Escape') return; if (e.type === 'mousedown' && m.contains(e.target)) return; m.remove(); for (const t of ['mousedown', 'keydown', 'blur']) window.removeEventListener(t, sair, true); };
-  setTimeout(() => { for (const t of ['mousedown', 'keydown', 'blur']) window.addEventListener(t, sair, true); }, 0);
+  setTimeout(() => { if (fecharMenuConta === fecha) for (const t of QUANDO) window.addEventListener(t, sair, true); }, 0);
 }
 
 // som de cada conta: o botão da barra manda; quem nunca clicou segue o "Mudo no PC"
@@ -1020,38 +979,15 @@ window.listarPokemons = async function () {
   return out;
 };
 
-// ---------- Rotom Sniper ----------
-// Abre o Cockpit da extensão na conta escolhida. Na primeira vez liga a extensão naquela conta e
-// recarrega o jogo (ela precisa entrar junto com a página). Fica ligada nas próximas aberturas do app.
 function reloadPoke(id) {
   const wv = pokeViews[id];
   if (!wv) return;
   try { wv.reload(); } catch { wv.src = urlDaConta(cfg.settings.pokeAccounts.find(a => pokeViews[a.id] === wv) || {}); } // ainda carregando: começa de novo
 }
-async function openSnipe(id) {
-  const a = cfg.settings.pokeAccounts.find(x => x.id === id);
-  if (!a) return;
-  const r = await window.api.snipeOpen('persist:' + id, a.name);
-  if (r.falta) return mostrarTela('ajustes', 'extensoes');
-  if (r.error) { blog(`${a.name}: ${r.error}.`, 'err', 'sistema'); toast('alert', a.name, r.error); return; }
-  if (!a.snipe) { a.snipe = true; save(); buildPokeHub(); }
-  if (r.loadedNow) {
-    reloadPoke(id);
-    blog(`${a.name}: Rotom Sniper ${r.version} ligado. Recarreguei o jogo pra extensão entrar.`, 'ok', 'conta');
-  }
-}
-async function stopSnipe(id) {
-  const a = cfg.settings.pokeAccounts.find(x => x.id === id);
-  if (!a || !await perguntar(`Desligar o Rotom Sniper em ${a.name}?`, 'O jogo recarrega e o snipe para.', 'Desligar')) return;
-  await window.api.snipeDisable('persist:' + id);
-  a.snipe = false; save(); buildPokeHub();
-  reloadPoke(id);
-  blog(`${a.name}: Rotom Sniper desligado.`, 'ok', 'conta');
-}
 // Quadro pequeno faz o jogo trocar pro layout de celular (botões no Menu, sem a barra lateral
 // e sem o /hunt). Reduz o zoom pra página "enxergar" pelo menos 1400 px de largura.
-// Fica no tamanho normal (layout menor, como o jogo escolhe). Só durante a leitura da /hunt e dos
-// bônus, que somem nesse layout, o zoom diminui por alguns segundos e depois volta.
+// Fica no tamanho normal (layout menor, como o jogo escolhe). Só durante a leitura da /hunt,
+// que some nesse layout, o zoom diminui por alguns segundos e depois volta.
 const POKE_MIN_CSS_WIDTH = 1400;
 const desktopUsers = new Map(); // wv -> quantas automações pediram o layout de computador
 const zoomDaConta = (wv) => cfg.settings.pokeLayout === 'focus' ? (contaDe(wv)?.zoom || 100) / 100 : 1; // os botões − e + valem no Foco
@@ -1107,7 +1043,6 @@ function addPokeAccount() {
   try {
     pokePreloadUrl = (await window.api.paths()).pokePreload;
     huntExtInfo = await window.api.huntExtInfo();
-    rotomIcone = await window.api.rotomIcone();
   } catch { /* segue sem a /hunt */ }
   leveRetomar();
   buildPokeHub();

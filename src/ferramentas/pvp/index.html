@@ -10,22 +10,21 @@
 </head>
 <body>
 <div class="topo"><h1>PvP</h1><div class="seg" id="seg" role="group" aria-label="Parte do PvP"><button data-v="sim" aria-pressed="true">Simular</button><button data-v="mel" aria-pressed="false">Melhorar o time</button><button data-v="ace" aria-pressed="false">Acertos</button></div><div class="seg ex" id="contas" role="group" aria-label="Conta"></div></div>
-<p id="aviso" class="mu" role="status">Lendo as regras do jogo e os seus times…</p>
+<p id="aviso" class="mu" role="status">Lendo as regras do jogo e os seus Pokémon…</p>
 
 <main id="sim" hidden><div class="sim">
   <section class="arena"><div class="lado"><div><h2 id="nomeAdv"></h2><span class="mu sm" id="subAdv"></span></div><button class="bt" id="trocar">Trocar adversário</button></div>
     <div class="tab" id="tab"></div>
-    <div class="lado"><div><h2>Seu time</h2><span class="mu sm" id="dica" aria-live="polite"></span></div><button class="bt" id="outro" hidden>Trocar Pokémon</button><button class="bt" id="voltar">Como está no jogo</button></div></section>
+    <div class="lado"><div><h2>Seu time</h2><span class="mu sm" id="dica" aria-live="polite"></span></div><button class="bt" id="outro" hidden>Trocar Pokémon</button><button class="bt" id="voltar" hidden>Voltar ao meu time</button><button class="bt a" id="guardar" hidden>Guardar meu time</button></div></section>
   <section class="res">
     <div><div class="vd"><div class="n" id="pct">…</div><p><b>de chance de vitória</b><br><span class="mu">em 1.000 lutas simuladas</span></p></div><div class="bar"><i id="barra"></i><i></i></div><div class="lin mu sm"><span id="tempo"></span><span id="margem"></span></div></div>
     <div class="por"><b id="pqT"></b><span class="mu" id="pqD"></span></div>
     <div><div class="lin"><h2>Quem faz o quê</h2><div class="seg" id="quem" role="group" aria-label="Time"><button data-t="a" aria-pressed="true">Seu time</button><button data-t="b" aria-pressed="false">Adversário</button></div></div><div class="pks" id="pks"></div></div>
-    <div class="tre"><p><b>Quer ter certeza?</b><br><span class="mu" id="treTxt">O Treino do próprio jogo faz esta mesma luta. Não vale pontos e libera a cada 5 minutos.</span></p><button class="bt a" id="treino">Lutar no Treino</button></div>
   </section></div></main>
 
 <main id="mel" hidden>
   <div id="gerEsp" class="est"><p id="gerTxt" role="status"></p><div class="pro" id="gerBar" role="progressbar" aria-label="Busca da posição" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><button class="bt rod" id="gerDe" hidden>Tentar de novo</button></div>
-  <div id="ger" class="ger" hidden><section class="arena"><h2>Sua posição geral</h2><span class="mu sm">Uma só, para todas as partidas</span><p class="mu sm frente">lado do adversário</p><div class="tab" id="gerTab"></div><p class="mu sm" id="gerLeg">Apagados: onde cada um está hoje no jogo.</p></section>
+  <div id="ger" class="ger" hidden><section class="arena"><h2>Sua posição geral</h2><span class="mu sm">Uma só, para todas as partidas</span><p class="mu sm frente">lado do adversário</p><div class="tab" id="gerTab"></div><p class="mu sm" id="gerLeg">Apagados: onde cada um está no seu time de hoje.</p></section>
   <section class="res">
     <div><div class="vd"><div class="n" id="gerPct"></div><p><b>de vitórias, em média</b><br><span class="mu" id="gerN"></span></p></div><p id="gerDif"></p></div>
     <div class="por" id="gerProva"></div>
@@ -35,11 +34,13 @@
   </section></div>
   <div id="trocas" class="trocas" hidden><h2>Trocar um Pokémon</h2><div id="sugs"></div><p class="mu sm rod">Só entram Pokémon que a conta já tem. Nada aqui muda o seu time no jogo.</p></div></main>
 
-<main id="ace" hidden><div class="est"><div class="vd"><div class="n" id="aceN"></div><p><b>lutas com o vencedor certo</b><br><span class="mu">comparando com as partidas ranqueadas desta conta</span></p></div><p class="mu rod" id="aceTxt"></p><div id="acs"></div></div></main>
+<main id="ace" hidden><div class="est"><div class="vd"><div class="n" id="aceN"></div><p><b>lutas com o vencedor certo</b><br><span class="mu">comparando com as ranqueadas gravadas desta conta</span></p></div><p class="mu rod" id="aceTxt"></p><div id="acs"></div></div></main>
 
-<div class="fundo" id="fundo" hidden><div class="cx" role="dialog" aria-modal="true" aria-labelledby="cxT"><div class="lin"><h2 id="cxT"></h2><button class="lk" id="fechar">Fechar</button></div><div class="seg" id="fonte" role="group" aria-label="De onde vem o adversário"><button data-f="ult">Últimas lutas</button><button data-f="rank">Ranking</button><button data-f="minhas">Minhas contas</button><button data-f="montar">Montar</button></div><input id="busca" type="search" autocomplete="off" hidden><div class="adv" id="adv"></div></div></div>
+<div class="fundo" id="fundo" hidden><div class="cx" role="dialog" aria-modal="true" aria-labelledby="cxT"><div class="lin"><h2 id="cxT"></h2><button class="lk" id="fechar">Fechar</button></div><div class="seg" id="fonte" role="group" aria-label="De onde vem o adversário"><button data-f="ult">Últimas lutas</button><button data-f="minhas">Minhas contas</button><button data-f="montar">Montar</button></div><input id="busca" type="search" autocomplete="off" hidden><div class="adv" id="adv"></div></div></div>
 <datalist id="nomes"></datalist>
 <script src="../catalogo/sprites.js" defer></script>
+<script src="../js/ficha.js" defer></script>
+<script src="../precos/conta.js" defer></script>
 <script src="motor.js" defer></script>
 <script src="conta.js" defer></script>
 <script src="geral.js" defer></script>

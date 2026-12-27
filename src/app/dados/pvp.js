@@ -1,5 +1,5 @@
-// Dados do Simulador de PvP: as regras vêm dos arquivos públicos do jogo (lidos por uma conta aberta) e os times, da
-// conexão da conta. Tudo só leitura, menos a luta no Treino, que não vale pontos e só sai quando você clica.
+// Regras do Simulador de PvP, lidas dos arquivos públicos do jogo por uma conta aberta, e a leitura do Mercado que o
+// Precificador faz quando você clica. Nada aqui muda algo no jogo.
 async function pageRegrasPvp() {
   const m = (n) => import('/shared/' + n + '.mjs');
   const [O, AJ, GP, HB, GE, MG, CD, TB, PS, TM, NT, MI, TE] = await Promise.all(['outland', 'ajustes-especie-espelho', 'golpes-planilhas', 'herdar-base-outland', 'golpes-especiais', 'megas',
@@ -42,19 +42,12 @@ function pagePedirPvp({ msg, t, tem, so, deixa, ms }) {
     window.__plEspera.push(e); w.send(JSON.stringify(msg));
   });
 }
-const PVP_PEDIDOS = {
-  info: () => ({ msg: { t: 'pvp.info' }, t: 'pvp', tem: ['historico'], deixa: true, ms: 12e3 }),
-  ficha: (id) => ({ msg: { t: 'pvp.partida.ficha', id: Number(id) }, t: 'pvp', tem: ['ficha'], ms: 12e3 }),
-  tabela: (p) => ({ msg: { t: 'pvp.tabela', pagina: Math.max(1, Number(p) || 1) }, t: 'pvpTabela', tem: ['linhas'], ms: 12e3 }),
-  perfil: (nick) => ({ msg: { t: 'ranking.perfil', nick: String(nick).slice(0, 40) }, t: 'perfil', tem: ['perfil'], ms: 12e3 }),
-  treino: (l) => ({ msg: { t: 'treino.lutar', a: l.a, b: l.b }, t: 'treino', tem: ['resultado', 'recusa'], ms: 25e3 }),
-};
+const PVP_PEDIDOS = {}; // o que pode ser perguntado: só as duas leituras do Mercado, em precos.js
 window.pedirPvp = async function (id, qual, arg) {
   const wv = pokeViews[id]; if (!wv) return { error: 'a conta não está aberta' };
   if (!Object.hasOwn(PVP_PEDIDOS, qual)) return { error: 'pedido desconhecido' };
   const p = PVP_PEDIDOS[qual](arg);
   let r; try { r = await runIn(wv, pagePedirPvp, p, p.ms + 3e3); } catch { return { error: 'não deu para falar com a conta' }; }
-  if (qual === 'treino' && r.resultado) { const { venceuA, duracaoMs, cooldownMs } = r.resultado; return { resultado: { venceuA, duracaoMs, cooldownMs } }; } // a gravação da luta é grande e a tela não usa
   return r;
 };
 window.regrasPvp = async function () {

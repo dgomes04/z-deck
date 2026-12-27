@@ -4,7 +4,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const num = (v) => Math.round(v).toLocaleString('pt-BR'), pc = (v) => Math.round(v * 100) + '%', espera = (ms) => new Promise((r) => setTimeout(r, ms));
 const relogio = (ms) => { const s = Math.round(ms / 1000), m = Math.floor(s / 60); return `${m}:${String(s % 60).padStart(2, '0')}`; };
 const porExtenso = (ms) => { const s = Math.round(ms / 1000), m = Math.floor(s / 60); return m ? `${m} min${s % 60 ? ' ' + (s % 60) : ''}` : `${s} s`; };
-const ha = (iso) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60e3)); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.floor(m / 1440)} d`; };
+const ha = (em) => { const m = Math.max(0, Math.round((Date.now() - new Date(em)) / 60e3)); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.floor(m / 1440)} d`; };
 const nome = (pk) => R.especies[pk.speciesId]?.n || pk.nome || '#' + pk.speciesId;
 const im = (pk) => { const s = window.PI_SPRITES?.[pk.speciesId], a = s && ((pk.shiny && s[1]) || s[0]); return a ? `<img src="../sprites/${esc(a)}.webp" alt="${esc(nome(pk))}" title="${esc(nome(pk))}">` : `<b class="sm">${esc(nome(pk).slice(0, 4))}</b>`; };
 const PASSIVA = { rocky_helmet: 'Rocky Helmet', rain_dance: 'Rain Dance', swarm: 'Swarm', intimidate: 'Intimidate', iron_defense: 'Iron Defense', burn: 'Burn', poison: 'Poison', freeze: 'Freeze', paralyze: 'Paralyze', leech_seed: 'Leech Seed', dig: 'Dig', confusion: 'Confusion', fear: 'Fear', rock_smash: 'Rock Smash', whirlwind: 'Whirlwind', assurance: 'Assurance', charm: 'Charm', recover: 'Recover' };
@@ -12,10 +12,10 @@ const guarda = { ler: (k) => { try { return JSON.parse(localStorage.getItem(k));
 
 let R = null, contas = [], conta = null, lado = 'a', vista = 'sim';
 // partidas gravadas pelo app: a posição real de cada time
-let VISTO = { vistas: [], por: new Map(), id: new Map() };
+let VISTO = { vistas: [], por: new Map(), todas: [] };
 async function lerVistas() {
-  const l = (await API.partidas?.()) || [], v = { vistas: [], por: new Map(), id: new Map() };
-  for (const p of l) { if (!conta || p.conta === conta.id) v.id.set(p.id, p); if (!v.por.has(p.nick)) v.por.set(p.nick, []); v.por.get(p.nick).push(p); }
+  const l = (await API.partidas?.()) || [], v = { vistas: [], por: new Map(), todas: l };
+  for (const p of l) { if (!v.por.has(p.nick)) v.por.set(p.nick, []); v.por.get(p.nick).push(p); }
   // uma por adversário, para quem aparece muito não pesar demais
   for (const ps of v.por.values()) { const p = ps.at(-1); if (p.ele.length !== 5) continue; const u = p.ele.map((x) => ({ hp: x.hp, alc: R.especies[x.e]?.alc || 1 })); v.vistas.push(PvpGeral.papeis(u).map((i) => p.ele[i].casa)); }
   VISTO = v;
@@ -33,7 +33,7 @@ async function chancesDe(pares, n) { // cada par: [meu time, adversário com as 
   const c = await chances(pares.flatMap(([eu, o]) => lutasDe(eu, o.l, o.vars)), Math.ceil(n / 8)); let i = 0;
   return pares.map(([, o]) => { let s = 0; for (const _ of o.vars) s += c[i++]; return s / o.vars.length; });
 }
-const DE = {}; // por conta: { info, base: [{pk, casa}], fichas }
+const DE = {}; // por conta: { base: [{pk, casa}], de: de onde veio o time, advs: adversários salvos }
 let A = [], E = [], adv = null, sel = null, ultimo = null; // meu time, o do adversário e a casa escolhida: ['a'|'b', índice]
 const limpo = (p) => ({ id: p.id, speciesId: p.speciesId, level: p.level, quality: p.quality, potencia: p.potencia, shiny: !!p.shiny, ivs: p.ivs, refino: p.refino, tmElemental: p.tmElemental || null, tmFisico: p.tmFisico === true, zmoveInicial: p.zmoveInicial === true });
 const luta = (l) => l.map((x) => PvpConta.lutador(R, PvpMotor.nivelPvp, x.pk, x.casa, x.nv));
@@ -53,40 +53,39 @@ async function chances(lutas, n) { // divide entre os processos
   lutas.forEach((_, i) => out.push(r[i % NW][Math.floor(i / NW)].chance)); return out;
 }
 
-// ---------- jogo ----------
-let fila = Promise.resolve();
-const pedir = (qual, arg, id = conta.id) => { const p = fila.then(() => API.pedir(id, qual, arg)); fila = p.then(() => espera(150), () => {}); return p; };
-async function abrirDados(c) {
-  if (DE[c.id]) return DE[c.id];
-  const info = await pedir('info', null, c.id); if (info.error) return { error: info.error };
-  return DE[c.id] = lerInfo(c, info);
+// ---------- times ----------
+// Nada aqui é pedido ao jogo: o seu time vem da última ranqueada gravada ou do que você guardou, e os adversários, das
+// partidas gravadas enquanto o app estava aberto e das fichas que já estavam salvas neste PC.
+const valido = (l) => l?.length > 0 && l.every((p) => p && R.especies[p.speciesId]);
+const partidasDe = (c) => VISTO.todas.filter((p) => p.conta === c.id).sort((a, b) => b.em - a.em);
+const mesmos = (pks, lado) => pks.length === lado.length && casasDe(lado, pks) !== null;
+// os Pokémon da conta que lutaram: pelo número dele ou pela espécie com a vida mais próxima. perto: só serve se ainda for quase igual
+function meusDe(c, lado, perto) {
+  const usados = new Set(); return lado.map((x) => {
+    const o = !perto && x.id != null && c.pokemons.find((p) => String(p.id) === String(x.id)); if (o && R.especies[o.speciesId]) { usados.add(o.id); return limpo(o); } // o mesmo, mesmo que tenha evoluído
+    const l = c.pokemons.filter((p) => p.speciesId === x.e && !usados.has(p.id) && R.especies[x.e]).map((p) => [Math.abs(Math.log(PvpConta.lutador(R, PvpMotor.nivelPvp, p, 0, x.nv).hp / x.hp)) || 0, p]).sort((a, b) => a[0] - b[0]);
+    const a = l.find((y) => x.id != null && String(y[1].id) === String(x.id)) || l[0]; if (!a || (perto && a[0] > .08)) return null;
+    usados.add(a[1].id); return limpo(a[1]);
+  });
 }
-function lerInfo(c, info) {
-  const casas = info.casas || {}, pks = (info.time || []).map((x) => c.pokemons.find((p) => p.id === (x?.id ?? x))).filter((p) => p && R.especies[p.speciesId]).map(limpo);
-  const pd = padrao(pks), base = pks.map((pk, i) => ({ pk, casa: casas[pk.id] ?? pd[i].casa }));
-  return { info, base, historico: (info.historico || []).slice(0, ULT), fichas: [] };
+function timeDele(p) { const g = guarda.ler('pvp.f.' + p.id)?.time; return valido(g) && mesmos(g, p.ele) ? g : p.ele.map((x) => PvpConta.estimar(R, x)); }
+function advsDe(c) { // um por jogador, do mais recente para o mais antigo
+  const m = new Map(), antes = (guarda.ler('pvp.adv.' + c.id) || []).filter((x) => valido(x.time)), sabe = new Map(antes.map((x) => [x.nick, x.time]));
+  for (const p of partidasDe(c)) { if (m.has(p.nick)) continue; const s = sabe.get(p.nick), t = s && mesmos(s, p.ele) ? s : timeDele(p); if (valido(t)) m.set(p.nick, { nick: p.nick, pontos: p.pontos, em: p.em, time: t }); }
+  for (const x of antes) if (!m.has(x.nick)) m.set(x.nick, x);
+  return [...m.values()].sort((a, b) => new Date(b.em) - new Date(a.em));
 }
-async function ficha(h, id) { // o relatório de uma partida não muda: fica guardado
-  const k = 'pvp.f.' + h.id, g = guarda.ler(k); if (g) return g;
-  const r = await pedir('ficha', h.id, id), f = r.ficha; if (!f) return null;
-  const v = { id: h.id, em: f.em || h.criadoEm, venci: !!f.venci, nick: f.oponente?.nick || h.oponente, pontos: f.oponente?.pontos ?? h.oponentePontos, eu: (f.eu?.pks || []).map((p) => [p.id, p.nivel]), ele: (f.ele?.pks || []).map((p) => [p.id, p.nivel]), time: (f.equipeAtual || []).map(limpo) };
-  const ks = Object.keys(localStorage).filter((x) => x.startsWith('pvp.f.')); if (ks.length > 160) ks.sort((a, b) => a.slice(6) - b.slice(6)).slice(0, 60).forEach((x) => localStorage.removeItem(x));
-  guarda.por(k, v); return v;
-}
-// o time do relatório só serve se ainda for o mesmo que lutou
-const mesmos = (pks, lados) => pks.length === lados.length && lados.every(([id]) => pks.some((p) => p.speciesId === id));
-const comNivel = (l, lados) => l.map((x) => ({ ...x, nv: lados.find(([id]) => id === x.pk.speciesId)?.[1] }));
-const lerFichas = (d, id) => (d.lendo ||= (async () => { for (const h of d.historico) { const f = await ficha(h, id); if (f) { d.fichas.push(f); d.aoLer?.(); } } })());
-// o time, as casas e as partidas podem ter mudado no jogo desde que a página abriu
-async function atualizarDados(c) {
-  const d = DE[c.id], info = await pedir('info', null, c.id); if (info.error || !info.time) return d;
-  const n = lerInfo(c, info), igual = (d.historico[0]?.id === n.historico[0]?.id); d.info = info; if (n.base.length) d.base = n.base;
-  if (!igual) { await d.lendo; d.historico = n.historico; d.fichas = []; d.lendo = null; }
-  return d;
+const kMeu = (c) => 'pvp.meu.' + c.id;
+function abrirDados(c) {
+  const g = guarda.ler(kMeu(c)), u = partidasDe(c)[0]; let base = null, de = '';
+  if (u && !(g?.em > u.em)) { const l = meusDe(c, u.eu).map((pk, i) => ({ pk, casa: u.eu[i].casa })).filter((x) => x.pk); if (l.length * 2 >= u.eu.length) { base = l; de = 'partida'; } } // quem saiu da conta fica de fora
+  if (!base && g?.l) { base = g.l.map(([id, casa]) => { const p = c.pokemons.find((x) => String(x.id) === String(id)); return p && R.especies[p.speciesId] ? { pk: limpo(p), casa } : null; }).filter(Boolean); de = 'guardado'; if (!base.length) base = null; }
+  if (!base) { base = padrao(c.pokemons.filter((p) => R.especies[p.speciesId]).map((p) => [forca(p), p]).sort((a, b) => b[0] - a[0]).slice(0, 5).map((x) => limpo(x[1]))); de = 'fortes'; }
+  return DE[c.id] = { base, de, advs: advsDe(c) };
 }
 
 // ---------- tabuleiro ----------
-const { LG, casaDe, ondeFica } = PvpGeral;
+const { LG, casaDe, ondeFica } = PvpGeral, retrato = (l) => l.map((x) => x.pk.id + ':' + x.casa).sort().join();
 const xy = (g, casa) => { const [x, y] = PvpMotor.CASAS[casa]; return g === 'b' ? [29 - x, 25 - y] : [x, y]; };
 function pintarTab() {
   let h = ''; const T = { a: A, b: E }, s = sel && T[sel[0]][sel[1]], alc = s && R.especies[s.pk.speciesId].alc, de = s && xy(sel[0], s.casa);
@@ -101,7 +100,8 @@ function pintarTab() {
     }
   }
   $('tab').innerHTML = h; $('outro').hidden = !(sel && sel[0] === 'a');
-  $('dica').textContent = s ? `${nome(s.pk)} alcança as casas marcadas. Clique na casa nova dele.` : 'O número é o alcance. Clique em um Pokémon e depois na casa nova.';
+  const d = DE[conta.id], mudou = retrato(A) !== retrato(d.base); $('voltar').hidden = !mudou; $('guardar').hidden = !mudou && d.de !== 'fortes';
+  $('dica').textContent = s ? `${nome(s.pk)} alcança as casas marcadas. Clique na casa nova dele.` : d.de === 'fortes' ? 'Comecei pelos mais fortes da conta. Clique em um Pokémon para trocar ou mudar de casa e guarde o seu time.' : 'O número é o alcance. Clique em um Pokémon e depois na casa nova.';
 }
 $('tab').onclick = (e) => {
   const b = e.target.closest('[data-casa]'); if (!b) return;
@@ -140,10 +140,10 @@ function pintarPks() {
   $('pks').innerHTML = T.map((x, i) => [x, r[i]]).sort((a, b) => b[1].dano - a[1].dano).map(([x, s]) => `<div class="pk">${im(x.pk)}<span><b>${esc(nome(x.pk))}</b><br><span class="mu sm">nível ${num(x.pk.level)}${R.especies[x.pk.speciesId].pas ? ', ' + PASSIVA[R.especies[x.pk.speciesId].pas] : ''}</span></span><div class="tr"><i style="width:${s.dano / mx * 100}%"></i></div><span><b>${pc(s.dano / tot)}</b> do dano<br><span class="sm ${s.caiu > .5 ? 'mu' : 'ok'}">${s.caiu > .5 ? 'cai em ' + relogio(s.quando) : 'fica de pé'}</span></span></div>`).join('');
 }
 function porAdv(a, l) { adv = a; E = l.map((x) => ({ ...x })); sel = null; $('nomeAdv').textContent = a.nick; subAdv(); pintarTab(); simular(); }
-function subAdv() { const a = adv; $('subAdv').textContent = [a.pontos != null ? num(a.pontos) + ' PR' : '', a.exato ? '' : a.mexido ? 'posição mudada por você' : a.real ? (new Set(a.vars.map(String)).size > 1 ? 'nas posições que já usou contra você' : 'na posição que usou contra você') : 'média de 8 posições prováveis, dá para mudar'].filter(Boolean).join(', '); }
+function subAdv() { const a = adv; $('subAdv').textContent = [a.pontos != null ? num(a.pontos) + ' PR' : '', a.exato ? '' : a.mexido ? 'posição mudada por você' : a.real ? (new Set(a.vars.map(String)).size > 1 ? 'nas posições que já usou contra você' : 'na posição que usou contra você') : 'média de 8 posições prováveis, dá para mudar', a.est ? 'força estimada pela partida gravada' : ''].filter(Boolean).join(', '); }
 
 // ---------- escolher adversário ----------
-let fonte = 'ult', foco = null, vezJ = 0, rank = { linhas: [], pagina: 0 };
+let fonte = 'ult', foco = null, vezJ = 0;
 function janela(t, comFontes) { foco = document.activeElement; $('cxT').textContent = t; $('fonte').hidden = !comFontes; $('busca').hidden = true; $('adv').innerHTML = ''; $('fundo').hidden = false; $('fechar').focus(); }
 const fechar = () => { if ($('fundo').hidden) return; vezJ++; $('fundo').hidden = true; foco?.focus?.(); };
 $('fechar').onclick = fechar; $('fundo').onclick = (e) => { if (e.target === $('fundo')) fechar(); };
@@ -160,62 +160,56 @@ const linhaAdv = (k, n, sub, pks, c) => `<button data-k="${k}"><span><b>${esc(n)
 const vazio = (t) => { $('adv').innerHTML = `<p class="mu vazio">${esc(t)}</p>`; };
 let opcoes = [];
 async function mostrarFonte(f) {
-  fonte = f; const v = ++vezJ, eu = luta(A); [...$('fonte').children].forEach((x) => x.setAttribute('aria-pressed', x.dataset.f === f)); $('busca').hidden = f !== 'rank'; opcoes = [];
+  fonte = f; const v = ++vezJ, eu = luta(A); [...$('fonte').children].forEach((x) => x.setAttribute('aria-pressed', x.dataset.f === f)); $('busca').hidden = true; opcoes = [];
   if (f === 'ult') {
-    const d = DE[conta.id]; if (!d.historico.length) return vazio('Esta conta ainda não tem partidas ranqueadas.');
-    const vistos = new Map(), pinta = async () => {
-      const novos = d.fichas.filter((x) => x.time.length && !vistos.has(x.nick) && x.time.every((p) => R.especies[p.speciesId])); novos.forEach((x) => vistos.set(x.nick, null));
-      if (novos.length) { const c = await chancesDe(novos.map((x) => [eu, comVars(x.nick, x.time)]), 200); novos.forEach((x, i) => vistos.set(x.nick, c[i])); }
-      if (v !== vezJ) return;
-      opcoes = [...new Map(d.fichas.filter((x) => vistos.get(x.nick) != null).map((x) => [x.nick, x])).values()].map((x) => { const o = comVars(x.nick, x.time); return { a: { nick: x.nick, pontos: x.pontos, vars: o.vars, real: o.real }, l: o.l }; });
-      if (opcoes.length) $('adv').innerHTML = opcoes.map((o, i) => linhaAdv(i, o.a.nick, num(o.a.pontos) + ' PR, ' + ha(d.fichas.find((x) => x.nick === o.a.nick).em), o.l.map((x) => x.pk), vistos.get(o.a.nick))).join('');
-    };
-    vazio('Lendo as últimas lutas…'); d.aoLer = pinta; await pinta(); await lerFichas(d, conta.id); await pinta(); if (v === vezJ && !opcoes.length) vazio('Não deu para ler as últimas lutas agora.');
+    const l = DE[conta.id].advs.slice(0, ULT); if (!l.length) return vazio('Nenhuma ranqueada gravada nesta conta. Elas entram aqui sozinhas quando você joga com o Z Deck aberto. Enquanto isso, use Montar.');
+    vazio('Calculando…'); opcoes = l.map((x) => { const o = comVars(x.nick, x.time); return { a: { nick: x.nick, pontos: x.pontos, vars: o.vars, real: o.real, est: x.time.some((p) => p.estimado) }, l: o.l, em: x.em }; });
+    const c = await chancesDe(opcoes.map((o) => [eu, o]).map(([m, o]) => [m, { l: o.l, vars: o.a.vars }]), 200); if (v === vezJ) $('adv').innerHTML = opcoes.map((o, i) => linhaAdv(i, o.a.nick, `${num(o.a.pontos || 0)} PR, ${ha(o.em)}`, o.l.map((x) => x.pk), c[i])).join('');
   } else if (f === 'minhas') {
-    vazio('Lendo os times das suas contas…');
-    for (const c of contas) if (c.id !== conta.id) { const d = await abrirDados(c); if (v !== vezJ) return; if (!d.error && d.base.length) opcoes.push({ a: { nick: c.nome, pontos: d.info.rank?.pontos, exato: true }, l: d.base }); }
-    if (!opcoes.length) return vazio('Nenhuma outra conta aberta com time de PvP.');
-    const c = await chances(opcoes.map((o) => [eu, luta(o.l)]), 200); if (v === vezJ) $('adv').innerHTML = opcoes.map((o, i) => linhaAdv(i, o.a.nick, num(o.a.pontos || 0) + ' PR', o.l.map((x) => x.pk), c[i])).join('');
-  } else if (f === 'rank') {
-    $('busca').placeholder = 'Procurar pelo nome'; if (!rank.linhas.length) { vazio('Lendo o ranking…'); await maisRank(); } if (v === vezJ) pintarRank();
+    vazio('Calculando…'); opcoes = contas.filter((c) => c.id !== conta.id).map((c) => ({ a: { nick: c.nome, exato: true }, l: (DE[c.id] || abrirDados(c)).base, de: DE[c.id].de })).filter((o) => o.l.length);
+    if (!opcoes.length) return vazio('Nenhuma outra conta aberta.');
+    const c = await chances(opcoes.map((o) => [eu, luta(o.l)]), 200); if (v === vezJ) $('adv').innerHTML = opcoes.map((o, i) => linhaAdv(i, o.a.nick, o.de === 'fortes' ? 'os mais fortes da conta' : o.de === 'partida' ? 'time da última ranqueada' : 'time guardado', o.l.map((x) => x.pk), c[i])).join('');
   } else montar();
 }
-async function maisRank() { const r = await pedir('tabela', rank.pagina + 1); if (r.linhas?.length) { rank.pagina++; rank.linhas.push(...r.linhas); rank.fim = rank.pagina >= (r.paginas || 1); rank.paginas = r.paginas; if (rank.pagina === 1) rank.tam = r.linhas.length; } else rank.erro = r.error || 'O ranking não veio agora.'; }
-function pintarRank() {
-  if (!rank.linhas.length) return vazio(rank.erro);
-  const q = $('busca').value.trim().toLowerCase(), l = rank.linhas.filter((x) => !q || String(x[1]).toLowerCase().includes(q)).slice(0, q ? 60 : 1000);
-  $('adv').innerHTML = l.map((x) => `<button data-nick="${esc(x[1])}" data-pr="${Number(x[4]) || 0}"><span><b>${esc(x[1])}</b><br><span class="mu sm">${num(x[0])}º, ${num(x[4])} PR</span></span><span></span><span class="mu sm">${num(x[5])} V, ${num(x[6])} D</span></button>`).join('') + (l.length ? '' : `<p class="mu vazio">${q ? 'Ninguém com esse nome na parte já lida.' : ''}</p>`) + (rank.fim ? '' : '<button data-mais="1"><b>Ver mais</b></button>');
-}
-$('busca').oninput = () => { if (!$('fonte').hidden) pintarRank(); else pintarTroca(); };
+$('busca').oninput = () => pintarTroca();
 $('adv').onclick = async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.k != null) { const o = opcoes[+b.dataset.k]; fechar(); return porAdv(o.a, o.l); }
-  if (b.dataset.mais) { b.disabled = true; await maisRank(); return pintarRank(); }
-  if (b.dataset.nick) {
-    const v = vezJ; b.lastElementChild.textContent = 'Abrindo…'; const r = await pedir('perfil', b.dataset.nick); if (v !== vezJ) return;
-    const pks = (r.perfil?.pvpTime || []).map(limpo).filter((p) => R.especies[p.speciesId]); if (!pks.length) { b.lastElementChild.textContent = r.error ? 'Não abriu agora' : 'Sem time à mostra'; return; }
-    const o = comVars(b.dataset.nick, pks); fechar(); return porAdv({ nick: b.dataset.nick, pontos: +b.dataset.pr, vars: o.vars, real: o.real }, o.l);
-  }
   if (b.dataset.pk) { const p = conta.pokemons.find((x) => String(x.id) === b.dataset.pk); if (p && alvoTroca != null) A[alvoTroca].pk = limpo(p); sel = null; fechar(); pintarTab(); return simular(); }
   if (b.id === 'monOk') lerMontagem();
 };
-// Montar: começa do time que está na tela
+// Montar: começa do time que está na tela. Dá para digitar ou colar fichas copiadas do jogo, uma por linha
+let mont = [], proxima = 0;
+const ivMedio = (p) => Math.round(Object.values(p?.ivs || {}).reduce((a, b) => a + b, 0) / 6) || 16;
+function lerColada() {
+  const t = $('col').value.trim(); if (!t) return; let n = 0, erro = '';
+  for (const s of t.split(/(?=^[-*]\s*(?:Esp[eé]cie|Species)\s*:)/mi).filter((x) => x.trim())) {
+    const f = window.lerFicha(s), r = window.Precos.daFicha(f, s); if (r.erro) { erro ||= r.erro; continue; }
+    const id = Number(Object.keys(R.especies).find((x) => R.especies[x].n.toLowerCase() === String(r.p.especieNome || '').toLowerCase())) || r.p.speciesId; if (!R.especies[id]) { erro ||= `Não conheço a espécie "${r.p.especieNome || '#' + id}".`; continue; }
+    const i = proxima, p = mont[i] = { speciesId: id, level: r.p.level, quality: r.p.quality || 1, potencia: r.p.potencia, shiny: r.p.shiny, ivs: r.p.ivs || { hp: 16, atk: 16, def: 16, spAtk: 16, spDef: 16, speed: 16 }, refino: r.p.refino, tmElemental: r.p.tmElemental, tmFisico: f.fisico, zmoveInicial: f.inicial };
+    const l = $('adv').querySelector(`.mont[data-i="${i}"]`), c = (k) => l.querySelector(`[data-c=${k}]`); l.firstElementChild.innerHTML = im(p); c('n').value = nome(p); c('level').value = p.level; c('quality').value = String(p.quality).replace('.', ','); c('potencia').value = p.potencia; c('iv').value = ivMedio(p); c('shiny').checked = p.shiny;
+    proxima = (proxima + 1) % 5; n++; $('colE').textContent = `${nome(p)} entrou na linha ${i + 1}.`;
+  }
+  if (n > 1) $('colE').textContent = `${n} Pokémon entraram.`; if (erro) $('colE').textContent = (n ? $('colE').textContent + ' ' : '') + erro; if (n) $('col').value = '';
+}
+$('adv').addEventListener('input', (e) => { if (e.target.id === 'col') lerColada(); });
 function montar() {
+  mont = E.map((x) => x.pk); proxima = 0;
   if (!$('nomes').children.length) $('nomes').innerHTML = Object.values(R.especies).map((e) => `<option value="${esc(e.n)}">`).join('');
-  $('adv').innerHTML = `<div class="mont cab"><span></span><span>Pokémon</span><span>Nível</span><span>Qualidade</span><span>Potência</span><span>IV médio</span><span>Shiny</span></div>` + [0, 1, 2, 3, 4].map((i) => {
-    const p = E[i]?.pk, iv = p ? Math.round(Object.values(p.ivs || {}).reduce((a, b) => a + b, 0) / 6) || 16 : 16;
-    return `<div class="mont" data-i="${i}"><span>${p ? im(p) : ''}</span><input data-c="n" list="nomes" value="${p ? esc(nome(p)) : ''}" aria-label="Pokémon ${i + 1}"><input data-c="level" inputmode="numeric" value="${p?.level || 1000}" aria-label="Nível"><input data-c="quality" inputmode="decimal" value="${String(p?.quality || 1).replace('.', ',')}" aria-label="Qualidade"><select data-c="potencia" aria-label="Potência">${[1, 2, 3, 4, 5].map((x) => `<option${x === (p?.potencia || 1) ? ' selected' : ''}>${x}</option>`).join('')}</select><input data-c="iv" inputmode="numeric" value="${iv}" aria-label="IV médio"><label><input type="checkbox" data-c="shiny"${p?.shiny ? ' checked' : ''} aria-label="Shiny"></label></div>`;
+  $('adv').innerHTML = `<div class="colar"><label for="col"><b>Colar ficha</b> <span class="mu">do Copiar p/ ChatGPT do jogo, uma por vez</span></label><textarea id="col" rows="2" spellcheck="false" autocomplete="off"></textarea><span class="mu sm" id="colE" role="status"></span></div><div class="mont cab"><span></span><span>Pokémon</span><span>Nível</span><span>Qualidade</span><span>Potência</span><span>IV médio</span><span>Shiny</span></div>` + [0, 1, 2, 3, 4].map((i) => {
+    const p = mont[i], iv = ivMedio(p);
+    return `<div class="mont" data-i="${i}"><span>${p ? im(p) : ''}</span><input data-c="n" list="nomes" value="${p ? esc(nome(p)) : ''}" aria-label="Pokémon ${i + 1}"><input data-c="level" inputmode="numeric" value="${p?.level || 1000}" aria-label="Nível"><input data-c="quality" inputmode="decimal" value="${String(+(p?.quality || 1).toFixed(3)).replace('.', ',')}" aria-label="Qualidade"><select data-c="potencia" aria-label="Potência">${[1, 2, 3, 4, 5].map((x) => `<option${x === (p?.potencia || 1) ? ' selected' : ''}>${x}</option>`).join('')}</select><input data-c="iv" inputmode="numeric" value="${iv}" aria-label="IV médio"><label><input type="checkbox" data-c="shiny"${p?.shiny ? ' checked' : ''} aria-label="Shiny"></label></div>`;
   }).join('') + '<div class="pe"><span class="mu sm" id="monErro" role="status"></span><button class="bt a" id="monOk">Usar este time</button></div>';
 }
 function lerMontagem() {
   const pks = [];
   for (const l of $('adv').querySelectorAll('.mont[data-i]')) {
     const c = (k) => l.querySelector(`[data-c=${k}]`), n = c('n').value.trim(); if (!n) continue;
-    const id = Number(Object.keys(R.especies).find((x) => R.especies[x].n.toLowerCase() === n.toLowerCase())), lv = Number(c('level').value.replace(/\D/g, '')), q = Number(c('quality').value.replace(',', '.')), iv = Math.min(32, Math.max(1, Math.round(Number(c('iv').value)) || 16)), antes = E[+l.dataset.i]?.pk;
+    const id = Number(Object.keys(R.especies).find((x) => R.especies[x].n.toLowerCase() === n.toLowerCase())), lv = Number(c('level').value.replace(/\D/g, '')), q = Number(c('quality').value.replace(',', '.')), iv = Math.min(32, Math.max(1, Math.round(Number(c('iv').value)) || 16)), antes = mont[+l.dataset.i];
     if (!id) return void ($('monErro').textContent = `Não achei "${n}".`);
     if (!(lv > 0) || !(q > 0 && q < 10)) return void ($('monErro').textContent = `Confira o nível e a qualidade de ${n}.`);
-    const igual = antes?.speciesId === id, ivA = igual && Math.round(Object.values(antes.ivs || {}).reduce((a, b) => a + b, 0) / 6) === iv;
-    pks.push({ ...(igual ? antes : {}), speciesId: id, level: lv, quality: q, potencia: Number(c('potencia').value), shiny: c('shiny').checked, ivs: ivA ? antes.ivs : { hp: iv, atk: iv, def: iv, spAtk: iv, spDef: iv, speed: iv } });
+    const igual = antes?.speciesId === id, ivA = igual && ivMedio(antes) === iv, qA = igual && Math.abs(antes.quality - q) < .001;
+    pks.push({ ...(igual ? antes : {}), speciesId: id, level: lv, quality: qA ? antes.quality : q, potencia: Number(c('potencia').value), shiny: c('shiny').checked, ivs: ivA ? antes.ivs : { hp: iv, atk: iv, def: iv, spAtk: iv, spDef: iv, speed: iv } });
   }
   if (!pks.length) return void ($('monErro').textContent = 'Escolha pelo menos um Pokémon.');
   const o = comVars('Time montado', pks); fechar(); porAdv({ nick: 'Time montado', vars: o.vars }, o.l);
@@ -227,28 +221,9 @@ const reservas = () => conta.pokemons.filter((p) => R.especies[p.speciesId] && !
 const forca = (p) => { const l = PvpConta.lutador(R, PvpMotor.nivelPvp, p, 0); return l.hp * Math.max(l.atk, l.spAtk) * (l.def + l.spDef) * l.nv; };
 function pintarTroca() { const q = $('busca').value.trim().toLowerCase(), l = reservas().filter((p) => !q || nome(p).toLowerCase().includes(q)).slice(0, 60); $('adv').innerHTML = l.length ? `<div class="grade">${l.map((p) => `<button data-pk="${esc(p.id)}">${im(p)}<b>${esc(nome(p))}</b><span class="mu">nível ${num(p.level)}</span></button>`).join('')}</div>` : '<p class="mu vazio">Nenhum Pokémon com esse nome nesta conta.</p>'; }
 
-// ---------- Treino ----------
-let livre = {}, rel = null;
-$('treino').onclick = async () => {
-  const id = conta.id; livre[id] = { t: 'Lutando…', ate: Infinity }; pintarTreino();
-  const teste = (p) => ({ speciesId: p.speciesId, level: p.level, shiny: !!p.shiny, potencia: p.potencia || 1, qualidade: p.quality, ivs: p.ivs, tmElemental: p.tmElemental || null, tmFisico: !!p.tmFisico });
-  const r = await pedir('treino', { a: A.map((x) => ({ meu: x.pk.id, casa: x.casa })), b: E.map((x) => ({ teste: teste(x.pk), casa: x.casa })) }, id);
-  const semRef = E.some((x) => Object.values(x.pk.refino || {}).some((v) => v > 0));
-  if (r.resultado) livre[id] = { t: `${r.resultado.venceuA ? 'Você venceu' : 'Você perdeu'} esta em ${porExtenso(r.resultado.duracaoMs)}.${semRef ? ' O Treino não aceita o refino deles, então o time de lá estava um pouco mais fraco.' : ''}`, ate: Date.now() + (r.resultado.cooldownMs || 3e5) };
-  else livre[id] = { t: r.recusa?.restaMs ? 'O Treino ainda está em espera nesta conta.' : `O jogo não aceitou a luta${r.error ? ': ' + r.error : ''}.`, ate: Date.now() + (r.recusa?.restaMs || 3000) };
-  pintarTreino();
-};
-function pintarTreino() {
-  clearTimeout(rel); const l = livre[conta?.id], f = l ? l.ate - Date.now() : 0, b = $('treino'); b.disabled = f > 0;
-  b.textContent = f === Infinity ? 'Lutando…' : f > 0 ? `De novo em ${relogio(f)}` : 'Lutar no Treino';
-  $('treTxt').textContent = l && f !== Infinity ? l.t : 'O Treino do próprio jogo faz esta mesma luta. Não vale pontos e libera a cada 5 minutos.';
-  if (f > 0 && f !== Infinity) rel = setTimeout(pintarTreino, 1000);
-}
-
 // ---------- melhorar: posição geral e trocas ----------
 let tarefa = null, ger = null, ideias = []; // tarefa: a busca em andamento; ger: o que está na tela
-const IDADE = 24 * 3600e3, MAX = 60, PERTO = 40;
-const valido = (l) => l?.length && l.every((p) => R.especies[p.speciesId]);
+const MAX = 60;
 function registrar(times, advs) { time.forEach((w) => w.postMessage({ grupo: { times, advs } })); }
 async function rodarGrupo(fs, quais, vars, n) { // divide pelas formações ou, quando são poucas, pelos adversários
   const manda = (w, x) => new Promise((ok) => { const id = ++pid; pend.set(id, ok); time[w].postMessage({ id, n, vars, ...x }); });
@@ -256,23 +231,9 @@ async function rodarGrupo(fs, quais, vars, n) { // divide pelas formações ou, 
   const r = await Promise.all(partes.map((p, w) => (p.length ? manda(w, porF ? { fs: p, advs: quais } : { fs, advs: p }) : [])));
   return porF ? fs.map((_, i) => r[i % NW][Math.floor(i / NW)]) : fs.map((_, f) => quais.map((_, i) => r[i % NW][f][Math.floor(i / NW)]));
 }
-// adversários do nível da conta: as últimas lutas e quem está perto no ranking (relido uma vez por dia)
-async function adversarios(c, d, diz, para) {
-  diz('Lendo as últimas partidas…'); await lerFichas(d, c.id); if (para()) return [];
-  const kA = 'pvp.adv.' + c.id, m = new Map((guarda.ler(kA) || []).map((x) => [x.nick, x]));
-  for (const f of d.fichas) if (valido(f.time) && !(Date.parse(m.get(f.nick)?.em) >= Date.parse(f.em))) m.set(f.nick, { nick: f.nick, pontos: f.pontos, em: f.em, time: f.time });
-  const lutas = [...m.values()].sort((a, b) => Date.parse(b.em) - Date.parse(a.em)).slice(0, 24); guarda.por(kA, lutas);
-  const kV = 'pvp.viz.' + c.id, meus = d.info.rank?.pontos || 0, pos = d.info.posicao || d.info.rank?.posicao; let v = guarda.ler(kV);
-  if ((!v || Date.now() - v.em > IDADE) && pos > 0) {
-    diz('Procurando jogadores do seu nível…'); if (!rank.linhas.length) await maisRank(); if (para()) return [];
-    const tam = rank.tam || 0, linhas = [], ultima = rank.paginas || 1, p0 = tam ? Math.min(ultima, Math.ceil(pos / tam)) : 0;
-    if (p0) for (const p of [p0, p0 - 1, p0 + 1, p0 - 2, p0 + 2]) { if (p < 1 || p > ultima) continue; const r = await pedir('tabela', p, c.id); if (para()) return []; if (r.linhas) linhas.push(...r.linhas); }
-    const nomes = new Set([...contas.map((x) => String(x.nome).toLowerCase()), String(d.info.nick || '').toLowerCase()]), l = [];
-    const perto = linhas.filter((x) => Number(x[0]) !== pos && !nomes.has(String(x[1]).toLowerCase()) && Math.abs(x[4] - meus) <= Math.max(300, meus * .15)).sort((a, b) => Math.abs(a[4] - meus) - Math.abs(b[4] - meus)).slice(0, 56);
-    for (const x of perto) { if (l.length >= PERTO) break; diz(`Lendo jogadores do seu nível: ${l.length} de ${Math.min(PERTO, perto.length)}…`); const r = await pedir('perfil', x[1], c.id); if (para()) return []; const tm = (r.perfil?.pvpTime || []).map(limpo); if (valido(tm)) l.push({ nick: x[1], pontos: Number(x[4]) || 0, time: tm }); }
-    if (l.length) guarda.por(kV, v = { em: Date.now(), times: l });
-  }
-  const todos = new Map(lutas.filter((x) => valido(x.time)).map((x) => [x.nick, x])); for (const x of v?.times || []) if (todos.size < MAX && !todos.has(x.nick) && valido(x.time)) todos.set(x.nick, x);
+// adversários salvos: quem a conta já enfrentou e, se couber, os vizinhos de ranking que versões anteriores guardaram
+function adversarios(c, d) {
+  const todos = new Map(d.advs.slice(0, MAX).map((x) => [x.nick, x])); for (const x of guarda.ler('pvp.viz.' + c.id)?.times || []) if (todos.size < MAX && !todos.has(x.nick) && valido(x.time)) todos.set(x.nick, x);
   return [...todos.values()].map((x) => { const f = comVars(x.nick, x.time); return { nick: x.nick, pontos: x.pontos, real: f.real, l: luta(f.l), casas: f.vars }; });
 }
 const chaveTime = (b) => b.map((x) => x.pk.id).sort().join(), comCasas = (b, cs) => b.map((x, i) => ({ ...x, casa: cs[i] })), pts = (v) => { const n = Math.round(v * 100); return `${n} ${Math.abs(n) === 1 ? 'ponto' : 'pontos'}`; };
@@ -280,12 +241,11 @@ async function melhorar(forcar = false) {
   const c = conta; if (tarefa?.id === c.id && !forcar) return;
   const eu = tarefa = { id: c.id }, para = () => tarefa !== eu, kG = 'pvp.ger3.' + c.id;
   const diz = (t, f) => { if (para()) return; $('gerTxt').textContent = t; $('gerBar').hidden = f == null; if (f != null) { $('gerBar').firstElementChild.style.width = f * 100 + '%'; $('gerBar').setAttribute('aria-valuenow', Math.round(f * 100)); } };
-  $('gerEsp').hidden = false; $('ger').hidden = true; $('trocas').hidden = true; $('gerDe').hidden = true; diz('Lendo o seu time no jogo…');
+  $('gerEsp').hidden = false; $('ger').hidden = true; $('trocas').hidden = true; $('gerDe').hidden = true; diz('Lendo as partidas gravadas…');
   try {
-    const d = await atualizarDados(c); if (para()) return;
-    await lerVistas(); const advs = await adversarios(c, d, diz, para); if (para()) return;
+    await lerVistas(); if (para()) return; const d = abrirDados(c), advs = adversarios(c, d);
     const base = d.base, atual = base.map((x) => x.casa);
-    if (advs.length < 3) { diz('Ainda há poucos adversários para comparar. Jogue algumas partidas ranqueadas e volte aqui.'); $('gerDe').hidden = false; tarefa = null; return; }
+    if (advs.length < 3) { diz(`${advs.length ? `Só ${advs.length} ${advs.length > 1 ? 'adversários salvos' : 'adversário salvo'}` : 'Nenhum adversário salvo'} nesta conta, e a comparação precisa de pelo menos 3. Eles entram sozinhos quando você joga ranqueadas com o Z Deck aberto.`); $('gerDe').hidden = false; tarefa = null; return; }
     registrar([luta(base)], advs.map(({ l, casas }) => ({ l, casas })));
     const rodar = (fs, q, v, n) => rodarGrupo(fs.map((casas) => ({ casas })), q, v, n), nicks = advs.map((a) => a.nick + (a.real ? '*' : '')), g = guarda.ler(kG), serve = g && g.time === chaveTime(base) && base.every((x) => g.casas[x.pk.id] != null);
     const guardada = serve ? base.map((x) => g.casas[x.pk.id]) : null, novos = serve ? nicks.filter((n) => !g.nicks.includes(n)).length : 0; let r;
@@ -309,8 +269,8 @@ function pintarGeral() {
     const casa = casaDe(l, k), p = base[r.casas.indexOf(casa)], o = !p && nova ? base[atual.indexOf(casa)] : null;
     h += `<div class="casa m${p ? ' tem' : o ? ' era' : ''}">${p ? im(p.pk) + `<small>${R.especies[p.pk.speciesId].alc}</small>` : o ? im(o.pk) : ''}</div>`;
   }
-  $('gerTab').innerHTML = h; $('gerLeg').hidden = !nova; $('gerPct').textContent = pc(r.chance); $('gerN').textContent = `contra ${advs.length} adversários do seu nível`; { const n = advs.filter((a) => a.real).length; if (n) $('gerN').textContent += `, ${n} na posição real`; }
-  $('gerDif').innerHTML = nova ? `<b class="ok">${pts(r.chance - r.antes)} a mais</b> <span class="mu">que a sua posição de hoje, que vence ${pc(r.antes)}.</span>` : '<span class="mu">É a posição que já está no jogo.</span>';
+  $('gerTab').innerHTML = h; $('gerLeg').hidden = !nova; $('gerPct').textContent = pc(r.chance); $('gerN').textContent = `contra ${advs.length} adversários salvos`; { const n = advs.filter((a) => a.real).length; if (n) $('gerN').textContent += `, ${n} na posição real`; }
+  $('gerDif').innerHTML = nova ? `<b class="ok">${pts(r.chance - r.antes)} a mais</b> <span class="mu">que a sua posição de hoje, que vence ${pc(r.antes)}.</span>` : '<span class="mu">É a posição que o seu time já usa.</span>';
   const [t, s] = !nova ? (r.novos ? ['Continua sendo a melhor', `Testada de novo com ${r.novos} adversários novos. Nenhuma outra ganhou com folga, então não precisa mexer.`] : ['Pode deixar como está', 'A busca testou milhares de posições, e nenhuma ganhou desta com folga.'])
     : r.trocou ? ['Surgiu uma posição melhor', `Ela ganhou com folga da que era recomendada antes${r.novos ? `, já com ${r.novos} adversários novos` : ''}.`]
     : !r.prova ? ['Ainda com poucos adversários', 'Jogue mais algumas partidas para esta posição ser posta à prova.']
@@ -342,41 +302,37 @@ $('sugs').onclick = (e) => { const b = e.target.closest('button'); if (b) testar
 
 // ---------- acertos ----------
 async function acertos() {
-  const d = DE[conta.id], minha = conta; $('aceN').textContent = '…'; $('acs').innerHTML = ''; $('aceTxt').textContent = 'Lendo as partidas desta conta…';
-  await lerFichas(d, conta.id); if (conta !== minha) return;
+  const minha = conta; $('aceN').textContent = '…'; $('acs').innerHTML = ''; $('aceTxt').textContent = 'Lendo as partidas gravadas desta conta…';
   await lerVistas(); if (conta !== minha) return;
-  // com a gravação da partida, valem as casas reais dos dois; sem ela, a do seu time hoje e as prováveis do adversário
-  const prev = guarda.ler('pvp.prev3') || {}, meus = d.base.map((x) => x.pk), falta = [];
-  for (const f of d.fichas) {
-    if (!mesmos(f.time, f.ele) || !mesmos(meus, f.eu) || !f.time.every((p) => R.especies[p.speciesId])) continue;
-    const g = VISTO.id.get(f.id), ca = g && casasDe(g.eu, meus), cb = g && casasDe(g.ele, f.time), real = !!(ca && cb); if (prev[f.id] && prev[f.id][1] === (real ? 1 : 0)) continue;
-    const o = comVars(f.nick, f.time, real ? cb : null); falta.push([f.id, real ? 1 : 0, [luta(comNivel(real ? comCasas(d.base, ca) : d.base, f.eu)), { vars: o.vars, l: comNivel(o.l, f.ele) }]]);
+  // casas e nível dos dois como foram na partida. Só entra partida com o Z-Move conhecido, pela gravação ou pela ficha salva
+  const prev = guarda.ler('pvp.prev4') || {}, l = [], falta = [], ps = partidasDe(conta).slice(0, ULT);
+  for (const p of ps) {
+    const ele = timeDele(p), meus = meusDe(conta, p.eu, true).map((x, i) => x || PvpConta.estimar(R, p.eu[i])); if (!valido(ele) || !valido(meus) || (ele.some((x) => x.estimado) && p.ele.some((x) => x.z === undefined))) continue;
+    l.push(p); if (prev[p.id] != null) continue; const cs = casasDe(p.ele, ele), nv = (lado, pks) => { const r = [...lado]; return pks.map((k) => r.splice(r.findIndex((x) => x.e === k.speciesId), 1)[0].nv); };
+    const nE = nv(p.ele, ele); falta.push([p.id, [luta(meus.map((pk, i) => ({ pk, casa: p.eu[i].casa, nv: p.eu[i].nv }))), luta(ele.map((pk, i) => ({ pk, casa: cs[i], nv: nE[i] })))]]);
   }
-  if (falta.length) { const c = await chancesDe(falta.map((x) => x[2]), 1600); falta.forEach((x, i) => { prev[x[0]] = [c[i], x[1]]; }); const ks = Object.keys(prev); if (ks.length > 400) ks.sort((a, b) => a - b).slice(0, 200).forEach((k) => delete prev[k]); guarda.por('pvp.prev3', prev); }
+  if (falta.length) { const c = await chances(falta.map((x) => x[1]), 400); falta.forEach((x, i) => { prev[x[0]] = c[i]; }); const ks = Object.keys(prev); if (ks.length > 400) ks.sort((a, b) => a - b).slice(0, 200).forEach((k) => delete prev[k]); guarda.por('pvp.prev4', prev); }
   if (conta !== minha) return;
-  const l = d.fichas.filter((f) => prev[f.id] != null), ok = l.filter((f) => (prev[f.id][0] >= .5) === f.venci).length, reais = l.filter((f) => prev[f.id][1]).length, fora = d.fichas.length - l.length;
+  const ok = l.filter((p) => (prev[p.id] >= .5) === p.venci).length, fora = ps.length - l.length;
   $('aceN').textContent = l.length ? `${ok} de ${l.length}` : 'Nenhuma';
-  $('aceTxt').textContent = `${reais ? `${reais} ${reais > 1 ? 'usam' : 'usa'} a posição real dos dois times, gravada pelo app. ` : ''}${reais < l.length ? 'Sem a gravação, a posição do adversário é estimada e a sua é a de hoje. As próximas partidas são gravadas enquanto o Z Deck estiver aberto.' : 'Se este número cair de repente, o jogo pode ter mudado alguma regra.'}${fora ? ` ${fora} ${fora > 1 ? 'partidas ficaram' : 'partida ficou'} de fora porque um dos times já mudou.` : ''}`;
-  $('acs').innerHTML = l.map((f) => { const [p, real] = prev[f.id]; return `<div class="ac"><span><b>${esc(f.nick)}</b><br><span class="mu sm">${ha(f.em)}${real ? ', posição real' : ''}</span></span><div class="tr"><i style="width:${p * 100}%"></i></div><span>${pc(p)} <span class="mu">previsto</span></span><span class="${(p >= .5) === f.venci ? 'ok' : 'no'}">${f.venci ? 'Venceu' : 'Perdeu'}</span></div>`; }).join('');
+  $('aceTxt').textContent = `${l.length ? 'Cada conta usa a posição real dos dois times. Quando não há a ficha do adversário, a força dele é estimada pelo nível e pela vida. Se este número cair de repente, o jogo pode ter mudado alguma regra.' : 'As ranqueadas entram aqui sozinhas quando você joga com o Z Deck aberto.'}${fora ? ` ${fora} ${fora > 1 ? 'partidas antigas ficaram' : 'partida antiga ficou'} de fora por falta de dados.` : ''}`;
+  $('acs').innerHTML = l.map((p) => { const c = prev[p.id]; return `<div class="ac"><span><b>${esc(p.nick)}</b><br><span class="mu sm">${ha(p.em)}</span></span><div class="tr"><i style="width:${c * 100}%"></i></div><span>${pc(c)} <span class="mu">previsto</span></span><span class="${(c >= .5) === p.venci ? 'ok' : 'no'}">${p.venci ? 'Venceu' : 'Perdeu'}</span></div>`; }).join('');
 }
 
 // ---------- telas e contas ----------
 function ver(v) { vista = v; for (const m of ['sim', 'mel', 'ace']) $(m).hidden = m !== v; [...$('seg').children].forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === v)); if (v === 'mel') melhorar(); else if (v === 'ace') acertos(); }
 $('seg').onclick = (e) => { const b = e.target.closest('button'); if (b && $('aviso').hidden) ver(b.dataset.v); };
 $('quem').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; lado = b.dataset.t; [...$('quem').children].forEach((x) => x.setAttribute('aria-pressed', x === b)); pintarPks(); };
+$('guardar').onclick = () => { guarda.por(kMeu(conta), { em: Date.now(), l: A.map((x) => [x.pk.id, x.casa]) }); abrirDados(conta); sel = null; pintarTab(); $('dica').textContent = 'Time guardado. Ele muda sozinho se a sua próxima ranqueada for com outro.'; };
 $('voltar').onclick = () => { A = DE[conta.id].base.map((x) => ({ ...x })); sel = null; pintarTab(); simular(); };
 $('contas').onclick = (e) => { const b = e.target.closest('button'); if (b) usarConta(contas.find((c) => c.id === b.dataset.id)); };
 const avisar = (t) => { $('aviso').textContent = t; $('aviso').hidden = !t; if (t) for (const m of ['sim', 'mel', 'ace']) $(m).hidden = true; };
-async function usarConta(c) {
+function usarConta(c) {
   conta = c; [...$('contas').children].forEach((x) => x.setAttribute('aria-pressed', x.dataset.id === c.id)); vez++; if (tarefa?.id !== c.id) tarefa = null;
-  if (!DE[c.id]) avisar(`Lendo o time de ${c.nome}…`);
-  const d = await abrirDados(c); if (conta !== c) return;
-  if (d.error) return avisar(`Não deu para ler o time de ${c.nome}: ${d.error}.`);
-  if (!d.base.length) return avisar(`${c.nome} ainda não tem um time de PvP salvo no jogo.`);
-  guarda.por('pvp.conta', c.id); A = d.base.map((x) => ({ ...x })); sel = null;
-  if (!E.length) { for (const h of d.historico) { const f = await ficha(h, c.id); if (conta !== c) return; if (f?.time.length && f.time.every((p) => R.especies[p.speciesId])) { const o = comVars(f.nick, f.time); porAdv({ nick: f.nick, pontos: f.pontos, vars: o.vars, real: o.real }, o.l); break; } } }
-  if (!E.length) porAdv({ nick: 'Seu próprio time', exato: true }, d.base);
-  avisar(''); pintarTab(); pintarTreino(); ver(vista); simular();
+  const d = abrirDados(c); if (!d.base.length) return avisar(`${c.nome} ainda não tem Pokémon que o simulador conheça.`);
+  guarda.por('pvp.conta', c.id); A = d.base.map((x) => ({ ...x })); sel = null; avisar('');
+  if (!E.length) { const x = d.advs[0]; if (x) { const o = comVars(x.nick, x.time); porAdv({ nick: x.nick, pontos: x.pontos, vars: o.vars, real: o.real, est: x.time.some((p) => p.estimado) }, o.l); } else porAdv({ nick: 'Seu próprio time', exato: true }, d.base); }
+  pintarTab(); ver(vista); simular();
 }
 async function comecar() {
   if (!API) return avisar('Abra esta página pelo Z Deck.');

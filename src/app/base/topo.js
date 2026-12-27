@@ -1,10 +1,11 @@
 // Barra de cima: busca (Ctrl K), Novidades e Apoiar. Também a tela Ferramentas e a primeira abertura.
 
-// O código "Pix copia e cola" de quem recebe. Vazio: o botão Apoiar não aparece em lugar nenhum.
-const PIX = '';
+// a página de apoio; o endereço que abre no navegador está em SITES, no processo principal
+const APOIO = 'livepix.gg/zeeqtae';
 
 // ---------- novidades ----------
 const NOVIDADES = [
+  ['2.2.0', 'Dezembro de 2026', ['O Z Deck segue as novas regras do PokeIdle sobre automação: a troca de hunt e os resgates da Twitch e da Kick continuam', 'Saíram as compras na loja, os ovos e a extensão de compras do Mercado, com tudo o que elas tinham guardado no PC', 'Simulador de PvP sem perguntar nada ao jogo: usa as suas partidas gravadas, e dá para colar a ficha do adversário e guardar o seu time', 'O menu da conta voltou a funcionar com o mouse: Tirar do hub, Fechar conta e Tornar principal', 'O Precificador só consulta o Mercado quando você clica', 'Guias no menu: abre os guias da comunidade no navegador', 'Botão Apoiar, para quem quiser ajudar o projeto', 'Conferir os bônus não abre mais janelas dentro do jogo']],
   ['2.1.1', 'Dezembro de 2026', ['O Precificador avalia qualquer Pokémon, não só os seus: use Colar ficha', 'Fichas coladas de Pokémon de Outland são lidas como a espécie certa']],
   ['2.1.0', 'Dezembro de 2026', ['Precificador novo: mostra sozinho por quanto anunciar cada Pokémon', 'O resgate automático usa o preço de cada canal e renova o XP mais cedo', 'Atividade mais limpa: esperar por pontos ocupa uma linha só, e dá para limpar a lista', 'Contas no modo leve não são mais levadas para a hunt errada', 'O medidor de memória abre a lista do que está gastando', 'Lista de lives mais simples', 'A janela abre onde você deixou']],
   ['2.0.1', 'Dezembro de 2026', ['A tela do baú da Kick agora fecha sozinha e não impede mais o resgate', 'Ao sair do modo leve, as contas não ficam mais presas no Ultra economia', 'Simulador de PvP mais certeiro: usa a posição real de quem você já enfrentou']],
@@ -22,11 +23,12 @@ function abrirNovidades(on = $('nov').hidden) {
   cfg.settings.novVisto = NOVIDADES[0][0]; cfg.settings.novAviso = versao.versao; save(); pontoNovo();
 }
 
+const abrirGuias = () => window.api.abrirSite('guias'); // site da comunidade, no navegador
 // ---------- apoiar ----------
 async function abrirApoio() {
-  const qr = await window.api.pixQr(PIX); if (!qr) return;
-  const j = abrirJanela(`<div class="apo"><div class="qr"><img src="${qr}" alt="QR Code do Pix"></div><div><h1>Apoie o Z Deck</h1><p class="mu" style="margin:8px 0 14px">Aponte a câmera do app do seu banco e escolha o valor. O Z Deck é gratuito e continua completo para todo mundo.</p><button class="bt a g" id="apc" style="width:100%">Copiar código Pix</button><p class="mu sm" style="margin-top:12px">Confira o nome de quem recebe antes de pagar.</p><button class="bt mt" id="apf">Fechar</button></div></div>`, { nome: 'Apoie o Z Deck' });
-  $('apc').onclick = async () => { await navigator.clipboard.writeText(PIX); $('apc').textContent = 'Código copiado'; };
+  const qr = await window.api.qrCode('https://' + APOIO); // sem o QR, o botão continua servindo
+  const j = abrirJanela(`<div class="apo">${qr ? `<div class="qr"><img src="${qr}" alt="QR Code de ${APOIO}"></div>` : ''}<div><h1>Apoie o Z Deck</h1><p class="mu" style="margin:8px 0 14px">Aponte a câmera do celular e escolha o valor. O Z Deck é gratuito e continua completo para todo mundo.</p><button class="bt a g" id="apc" style="width:100%">Abrir no navegador</button><p class="mu sm" style="margin-top:12px">Vai para ${APOIO}. O pagamento é feito lá, por Pix.</p><button class="bt mt" id="apf">Fechar</button></div></div>`, { nome: 'Apoie o Z Deck' });
+  $('apc').onclick = () => window.api.abrirSite('apoio');
   $('apf').onclick = fecharJanela; j.querySelector('#apc').focus();
 }
 
@@ -69,7 +71,7 @@ function comandos() {
     ...s.pokeAccounts.map(a => ['user', a.fechada ? `Abrir a conta ${a.name}` : a.name, 'conta', () => abrirConta(a.id)]),
     ...s.pokeAccounts.filter(a => !a.fechada).map(a => ['refresh', `Recarregar ${a.name}`, 'ação', () => recarregarConta(a.id)]),
     ['refresh', 'Conferir as lives agora', 'ação', () => checkAll()], ['gift', 'Resgatar pontos num canal', 'ação', () => $('openRedeem').click()], ['eye', 'Ver as lives', 'ação', () => mostrarTela('videos')],
-    ['external', 'Abrir a janelinha do relatório', 'ação', () => window.api.relatorio()], ['sparkles', 'Ver novidades', 'ação', () => setTimeout(() => abrirNovidades(true))], ...(PIX ? [['heart', 'Apoiar o projeto', 'ação', abrirApoio]] : []),
+    ['external', 'Abrir a janelinha do relatório', 'ação', () => window.api.relatorio()], ['sparkles', 'Ver novidades', 'ação', () => setTimeout(() => abrirNovidades(true))], ['book', 'Guias e wiki da comunidade', 'site', abrirGuias], ['heart', 'Apoiar o projeto', 'ação', abrirApoio],
     ...Object.entries(SECOES).map(([k, [n]]) => ['settings', `Configurações: ${n}`, 'configuração', () => mostrarTela('ajustes', k)]), ...ajOpcoes().map(o => ['settings', o.nome, SECOES[o.sec][0], () => irOpcao(o)])];
 }
 let cmdLista = [], cmdSel = 0, cmdFoco = null;
@@ -95,15 +97,14 @@ function boasVindas() {
   const PASSOS = [
     () => `<h1>Bem-vindo ao Z Deck</h1><p class="mu" style="margin:8px 0 20px">Suas contas, lives e ferramentas do PokeIdle num lugar só. Comece dando um nome à sua primeira conta.</p><input id="bvNome" type="text" maxlength="24" style="width:100%" value="${escHub(a.name)}" aria-label="Nome da conta"><p class="sm mu" style="margin-top:12px">O login é feito na página do próprio jogo, na tela Contas. O Z Deck não vê nem guarda a sua senha.</p>`,
     () => `<h1>Entre na Twitch e na Kick</h1><p class="mu" style="margin:8px 0 12px">O Z Deck usa sempre as lives oficiais do PokeIdle, então não há canal para cadastrar. Dá para fazer isso depois.</p>${li('twitch')}${li('kick')}<p class="sm mu" style="margin-top:12px">Automatizar pode ir contra as regras desses sites e do jogo. Use por sua conta e risco.</p>`,
-    () => `<h1>Quer adicionar as extensões?</h1><p class="mu" style="margin:8px 0 12px">O Z Deck baixa da loja oficial do Chrome e coloca nas suas contas. Dá para fazer isso depois.</p><div id="bvExt">${extPasso()}</div>`,
-    () => `<h1>O que ele pode fazer sozinho?</h1><p class="mu" style="margin:8px 0 12px">Tudo começa desligado. Você muda quando quiser.</p>${op('bvLives', 'Farmar pontos nas lives oficiais', 'Toca as lives em qualidade baixa, sem som.', s.farmar?.twitch || s.farmar?.kick)}${op('bvHunt', 'Trocar de hunt', 'Vai para a hunt com mais XP para o nível da conta.', a.focus && a.focus !== 'off')}${op('bvUltra', 'Comprar Ultra Ball', 'Só com ouro do jogo, nunca com diamante.', reporLiga('bola'))}${op('bvBonus', 'Resgatar bônus das lives', 'Gasta seus pontos de canal para renovar o XP.', PLATFORMS.some(autoDe))}`,
+    () => `<h1>Quer adicionar a extensão /hunt?</h1><p class="mu" style="margin:8px 0 12px">O Z Deck baixa da loja oficial do Chrome e coloca nas suas contas. Só faz falta para trocar de hunt sozinho. Dá para fazer isso depois.</p><div id="bvExt">${extPasso()}</div>`,
+    () => `<h1>O que ele pode fazer sozinho?</h1><p class="mu" style="margin:8px 0 12px">Tudo começa desligado. Você muda quando quiser.</p>${op('bvLives', 'Farmar pontos nas lives oficiais', 'Toca as lives em qualidade baixa, sem som.', s.farmar?.twitch || s.farmar?.kick)}${op('bvHunt', 'Trocar de hunt', 'Vai para a hunt com mais XP para o nível da conta.', a.focus && a.focus !== 'off')}${op('bvBonus', 'Resgatar bônus das lives', 'Gasta seus pontos de canal para renovar o XP.', PLATFORMS.some(autoDe))}`,
   ];
   const guarda = () => {
     if (et === 0) { const n = $('bvNome').value.trim(); if (n) { a.name = n; buildPokeHub(); } }
     if (et === 3) {
       const lv = $('bvLives').checked; s.farmar = { twitch: lv, kick: lv }; ajustarVagas();
       if ($('bvHunt').checked !== !!(a.focus && a.focus !== 'off')) window.mudarHunt(a.id, $('bvHunt').checked ? 'xp' : 'off');
-      if (reporLiga('bola') !== $('bvUltra').checked) { reporLigar('bola', $('bvUltra').checked); pintarAjustes(); }
       const b = $('bvBonus').checked; if (PLATFORMS.some(autoDe) !== b) { s.boost.auto = b; s.boost.plat = { twitch: b, kick: b }; if (b) boostCycle(); }
     }
     save();
@@ -137,7 +138,7 @@ function boasVindas() {
   $('bnov').onclick = (e) => { e.stopPropagation(); abrirNovidades(); };
   $('nov').onclick = (e) => { e.stopPropagation(); const b = e.target.closest('[data-site]'); if (b) window.api.abrirSite(b.dataset.site); };
   document.addEventListener('click', () => { if (!$('nov').hidden) abrirNovidades(false); });
-  $('bapo').hidden = !PIX; $('bapo').onclick = abrirApoio;
+  $('bapo').onclick = abrirApoio; $('guias').onclick = abrirGuias;
   $('ferrAbas').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) abrirFerramenta(b.dataset.f); };
   const ver = async () => { versao = await window.api.versaoNova().catch(() => versao); pontoNovo(); };
   pontoNovo(); setTimeout(ver, 10e3); setInterval(ver, 6 * 3600e3);

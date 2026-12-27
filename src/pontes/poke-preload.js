@@ -31,18 +31,9 @@ if (location.hostname === 'pokeidle.io') {
       try {
         const m = JSON.parse(ev.data);
         if (m.t === 'welcome' && m.tabelaTipos) window.__plTipos = m.tabelaTipos;
-        // o que a loja do NPC vende, com preço em ouro (a compra automática usa)
-        if (m.t === 'welcome') window.__plLoja = {
-          bolas: (m.catalogoBolas || []).filter(b => b.compravel !== false).map(b => ({ id: b.id, nome: String(b.nome || ''), preco: Number(b.priceGold) || 0 })),
-          itens: (m.itensNossos || []).filter(x => Number(x.npcPrice) > 0 && (x.category === 'heal' || x.category === 'revive')).map(x => ({ id: x.id, nome: String(x.name || ''), tipo: x.category, preco: Number(x.npcPrice) })),
-        };
         if (m.t === 'welcome' && Array.isArray(m.hunts)) window.__plHuntLista = m.hunts.map(h => ({ slug: h.slug, nome: h.nome, nivel: Number(h.nivel) || 0, area: h.area || '', regiao: h.regiao || '',
           especies: (h.especies || []).map(e => ({ nome: e.nome, pokeId: e.pokeId, pontos: Number(e.pontos) || 1 })) }));
       } catch {}
-    };
-    const erros = (ev) => {
-      if (typeof ev.data !== 'string' || ev.data.length > 2000 || !ev.data.includes('"t":"erro"')) return;
-      try { const m = JSON.parse(ev.data); if (m.t === 'erro') window.__plErro = { t: Date.now(), msg: String(m.msg || m.chave || '').slice(0, 80) }; } catch {}
     };
     // Top Catch: espécies já pegas com bola nesta semana (a mesma lista do filtro do mapa); a hunt "Top Catch" usa
     const topCatch = (ev) => {
@@ -67,7 +58,9 @@ if (location.hostname === 'pokeidle.io') {
       const l = p?.replay?.atores; if (!Array.isArray(l) || p.id == null) return;
       const nick = String(p.oponente?.nick || ''), tr = l.find((a) => a.tr && a.n === nick), dele = tr ? tr.g : p.meuLado === 'A' || p.meuLado === 0 ? 1 : p.meuLado === 'B' || p.meuLado === 1 ? 0 : null;
       if (dele == null || !nick) return;
-      const lado = (g) => l.filter((a) => !a.tr && a.g === g).map((a) => ({ e: a.e, casa: a.cs, nv: a.nv, hp: a.mhp }));
+      // o Z-Move de quem usou: "a" traz grupos de seis números, com quem bateu e o número do golpe
+      const G = p.replay.golpes || [], z = {}; for (const q of p.replay.quadros || []) for (let k = 0; k + 5 < (q.a || []).length; k += 6) { const x = G[q.a[k + 2]]; if (x && String(x.n).startsWith('TM ')) z[q.a[k]] = [String(x.t), Number(x.pw)]; }
+      const lado = (g) => l.filter((a) => !a.tr && a.g === g).map((a) => ({ e: a.e, casa: a.cs, nv: a.nv, hp: a.mhp, sh: a.sh ? 1 : 0, z: z[a.s] || 0, ...(g === dele ? {} : { id: a.pid }) }));
       mandar({ k: 'pvp', p: { id: Number(p.id), em: Date.now(), nick, pontos: Number(p.oponente?.pontos) || 0, venci: !!p.venci, dur: Number(p.duracaoMs) || 0, eu: lado(1 - dele), ele: lado(dele) }, gravacao: JSON.stringify(p) });
     };
     const avisos = (ev) => {
@@ -83,7 +76,7 @@ if (location.hostname === 'pokeidle.io') {
         if (m.dm.de && m.dm.de.toLowerCase() !== eu.toLowerCase()) mandar({ k: 'dm', de: String(m.dm.de).slice(0, 30), texto: String(m.dm.texto || '').slice(0, 160) });
       }
     };
-    function WS(...a) { const ws = new Orig(...a); try { if (new URL(String(a[0]), location.href).host === location.host) { window.__plWs = ws; ws.addEventListener('message', pedidos); ws.addEventListener('message', guardarHunts); ws.addEventListener('message', avisos); ws.addEventListener('message', partidas); ws.addEventListener('message', erros); ws.addEventListener('message', topCatch); } } catch {} return ws; }
+    function WS(...a) { const ws = new Orig(...a); try { if (new URL(String(a[0]), location.href).host === location.host) { window.__plWs = ws; ws.addEventListener('message', pedidos); ws.addEventListener('message', guardarHunts); ws.addEventListener('message', avisos); ws.addEventListener('message', partidas); ws.addEventListener('message', topCatch); } } catch {} return ws; }
     WS.prototype = Orig.prototype;
     for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) WS[k] = Orig[k];
     window.WebSocket = WS;

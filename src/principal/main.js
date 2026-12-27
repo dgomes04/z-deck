@@ -29,12 +29,20 @@ function defaultConfig() {
   return {
     channels: [],
     settings: { novo: true, secondary: false, mutePc: true, interval: 30, perPlatform: 2, vagas: { twitch: 2, kick: 1 }, farmar: { twitch: false, kick: false }, autoBonus: false,
-      autoUltra: false, autoOvos: false, votoAuto: false, varrer: true, boost: { xp: true, capture: false, lure: false, auto: false, confirm: true } },
+      votoAuto: false, varrer: true, boost: { xp: true, capture: false, lure: false, auto: false, confirm: true } },
   };
 }
 
+// o que versões anteriores guardavam de funções que não existem mais
+const APOSENTADAS = ['repor', 'autoOvos', 'autoUltra', 'snipe'];
+function aposentar(c) {
+  const s = c?.settings; if (!s) return c;
+  for (const k of APOSENTADAS) delete s[k];
+  for (const a of Array.isArray(s.pokeAccounts) ? s.pokeAccounts : []) if (a) delete a.snipe;
+  return c;
+}
 function loadConfig() {
-  try { return JSON.parse(fs.readFileSync(CONFIG(), 'utf8')); } catch { return defaultConfig(); }
+  try { return aposentar(JSON.parse(fs.readFileSync(CONFIG(), 'utf8'))); } catch { return defaultConfig(); }
 }
 
 async function getText(url) {
@@ -126,24 +134,7 @@ ipcMain.handle('ext:adicionar', async (_e, k) => { const r = await extensoes.adi
 ipcMain.handle('ext:remover', (_e, k) => { const r = extensoes.remover(k); huntExt = undefined; return r; });
 ipcMain.handle('ext:hunt-conta', (_e, conta, on) => extensoes.huntNaConta(String(conta), !!on));
 ipcMain.handle('hunt:ext-info', () => { const x = loadHuntExt(); return { version: x.version, error: x.error, css: x.css }; });
-// ---------- Rotom Sniper ----------
-// Extensão de snipe do Mercado. É carregada de verdade (com o Cockpit dela) só nas contas em que
-// o usuário ligou o snipe: cada conta tem a própria sessão, então regras e logs ficam por conta.
-const SNIPE_EXT_ID = extensoes.IDS.rotom;
-async function enableSnipe(partition) {
-  const ses = session.fromPartition(partition);
-  const have = ses.getExtension(SNIPE_EXT_ID);
-  if (have) return { ok: true, version: have.version, loadedNow: false };
-  const f = extensoes.achar('rotom');
-  if (!f) return { error: 'adicione o Rotom Sniper em Configurações, Extensões', falta: true };
-  try {
-    const ext = await ses.loadExtension(f.dir, { allowFileAccess: false });
-    return { ok: true, version: ext.version, loadedNow: true };
-  } catch (e) { return { error: 'não consegui carregar o Rotom Sniper: ' + e.message }; }
-}
 ipcMain.handle('fonte', () => { try { return fs.readFileSync(path.join(SRC, 'fontes', 'inter.woff2')).toString('base64'); } catch { return null; } });
-// ícone da própria extensão, lido da instalação do navegador (não vem no app)
-ipcMain.handle('rotom:icone', () => extensoes.icone('rotom'));
 // conta fechada: limpa só o cache de arquivos. Cookies e armazenamento (login, contadores) não são tocados.
 ipcMain.handle('cache:limpar', async (_e, partition) => {
   if (!/^persist:poke(-\d)?$/.test(String(partition))) return false;
@@ -151,31 +142,6 @@ ipcMain.handle('cache:limpar', async (_e, partition) => {
   await ses.clearCache(); await ses.clearCodeCaches({}).catch(() => {});
   return true;
 });
-const cockpits = new Map(); // partition -> janela do Cockpit
-ipcMain.handle('snipe:enable', (_e, partition) => enableSnipe(partition));
-ipcMain.handle('snipe:disable', (_e, partition) => {
-  const ses = session.fromPartition(partition);
-  cockpits.get(partition)?.close();
-  if (ses.getExtension(SNIPE_EXT_ID)) ses.removeExtension(SNIPE_EXT_ID);
-  return true;
-});
-ipcMain.handle('snipe:open', async (_e, { partition, name }) => {
-  const r = await enableSnipe(partition);
-  if (r.error) return r;
-  let w = cockpits.get(partition);
-  if (w && !w.isDestroyed()) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); return r; }
-  w = new BrowserWindow({
-    width: 1160, height: 760, title: 'Rotom Sniper · ' + name, autoHideMenuBar: true,
-    icon: path.join(RAIZ, 'build', 'icon.png'), backgroundColor: '#0e1322',
-    webPreferences: { partition },
-  });
-  w.on('page-title-updated', (ev) => ev.preventDefault()); // mantém o nome da conta no título
-  w.on('closed', () => cockpits.delete(partition));
-  cockpits.set(partition, w);
-  w.loadURL(`chrome-extension://${SNIPE_EXT_ID}/cockpit.html`);
-  return r;
-});
-
 const urlDe = (arq) => 'file:///' + path.join(SRC, 'pontes', arq).replace(/\\/g, '/');
 ipcMain.handle('paths', () => ({ pokePreload: urlDe('poke-preload.js'), ferrPreload: urlDe('ferramentas-preload.js') }));
 
@@ -185,8 +151,6 @@ app.whenReady().then(async () => {
   for (const p of ['persist:main', 'persist:alt']) session.fromPartition(p).setUserAgent(UA);
   extensoes.arrumar();
   setTimeout(() => extensoes.atualizar(), 90e3); setInterval(() => extensoes.atualizar(), 24 * 3600e3);
-  // contas com o snipe ligado: a extensão tem que estar carregada antes do jogo abrir
-  for (const a of loadConfig().settings?.pokeAccounts || []) if (a.snipe) await enableSnipe('persist:' + a.id);
   const iconPath = path.join(RAIZ, 'build', 'icon.png');
   const startHidden = process.argv.includes('--hidden'); // aberto junto com o Windows: começa na bandeja
   const J = require('./janela.js'), JANELA_ARQ = path.join(app.getPath('userData'), 'janela.json'), { screen } = require('electron');
@@ -402,10 +366,6 @@ ipcMain.on('pvp:partida', (e, conta, p, gravacao) => {
     fs.readdirSync(dir).filter((x) => /^\d+-[\w-]+\.json$/.test(x)).sort((a, b) => parseInt(a) - parseInt(b)).slice(0, -60).forEach((x) => fs.unlinkSync(path.join(dir, x)));
   } catch (err) { console.error('[pvp] partida', err.message); }
 });
-ipcMain.handle('pvp:pedir', async (_e, id, qual, arg) => {
-  if (typeof id !== 'string' || !/^[\w-]{1,40}$/.test(id) || typeof qual !== 'string') return { error: 'conta inválida' };
-  try { return await naTela(`window.pedirPvp(${JSON.stringify(id)}, ${JSON.stringify(qual)}, ${JSON.stringify(arg ?? null)})`); } catch { return { error: 'não deu para ler agora' }; }
-});
 
 // pergunta algo à tela principal
 let mainWin = null;
@@ -426,7 +386,7 @@ ipcMain.handle('versao:nova', async () => {
   } catch { return { atual: app.getVersion(), versao: null }; }
   return ultima;
 });
-ipcMain.handle('pix:qr', async (_e, codigo) => { try { return await require('qrcode').toDataURL(String(codigo), { margin: 1, width: 440 }); } catch { return null; } });
+ipcMain.handle('qr', async (_e, texto) => { try { return await require('qrcode').toDataURL(String(texto), { margin: 1, width: 440 }); } catch { return null; } });
 
 // processo de uma página, e a espera até ele fechar: reabrir antes reaproveitaria o processo cheio. Às vezes o Chromium
 // segura o processo vazio por muito tempo: depois de 4 s, se nenhuma página nem quadro o usa, o app encerra a sobra
@@ -615,8 +575,8 @@ require('./discord.js');
 const iniciaJunto = () => app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin;
 ipcMain.handle('inicio:ler', () => iniciaJunto());
 ipcMain.handle('inicio:definir', (_e, on) => { if (!TESTING) { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] }); menuBandeja(); } return iniciaJunto(); });
-const SITES = { novidades: 'https://github.com/dgomes04/z-deck/releases', baixar: 'https://github.com/dgomes04/z-deck/releases/latest',
-  hunt: 'https://chromewebstore.google.com/detail/' + extensoes.IDS.hunt, rotom: 'https://chromewebstore.google.com/detail/' + extensoes.IDS.rotom };
+const SITES = { guias: 'https://pokeidleguide.io/#guias', apoio: 'https://livepix.gg/zeeqtae', novidades: 'https://github.com/dgomes04/z-deck/releases', baixar: 'https://github.com/dgomes04/z-deck/releases/latest',
+  hunt: 'https://chromewebstore.google.com/detail/' + extensoes.IDS.hunt };
 ipcMain.handle('abrir:site', (_e, qual) => { if (Object.hasOwn(SITES, qual)) shell.openExternal(SITES[qual]); });
 // quem já abria junto com o Windows continua abrindo, agora com a identificação atual
 function reatarInicio() {

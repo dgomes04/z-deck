@@ -1,8 +1,8 @@
-// Tela do Precificador. Mostra sozinho por quanto anunciar; quem anuncia é sempre você, no jogo.
+// Tela do Precificador. Só lê o Mercado depois de um clique seu, e quem anuncia é sempre você, no jogo.
 const $ = (i) => document.getElementById(i), f = (n, c = 0) => n.toLocaleString('pt-BR', { maximumFractionDigits: c }), esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const API = window.ZDeckPrecos, C = window.Precos, FILA = 7, LOTE = 12;
 const guarda = { ler: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, por: (k, v) => { try { localStorage.setItem(k, v); } catch { /* cheio */ } } };
-let contas = [], conta = null, pk = null, anuncio = null, R = null, opcao = 'bom', vista = 'um', vez = 0, vezT = 0, quantos = LOTE, todasVendas = false;
+let contas = [], conta = null, pk = null, anuncio = null, R = null, opcao = 'bom', vista = 'um', vez = 0, vezT = 0, quantos = LOTE, somados = null, todasVendas = false;
 const contas_ = new Map(); // conta|pokémon -> resultado, enquanto a página está aberta
 const desenho = (p) => { const s = window.PI_SPRITES?.[p.speciesId], a = s && ((p.shiny && s[1]) || s[0]); return a ? `../sprites/${a}.webp` : ''; };
 const img = (p) => { const s = desenho(p); return s ? `<img src="${esc(s)}" alt="">` : '<span></span>'; };
@@ -31,8 +31,11 @@ function pintarBusca() {
   const q = $('bq').value.trim().toLowerCase(), l = meus().filter((p) => `${p.especie} ${p.nome}`.toLowerCase().includes(q));
   $('gd').innerHTML = l.slice(0, 120).map((p) => `<button data-i="${meus().indexOf(p)}">${img(p)}<span>${esc(p.especie)}</span><span class="mu">nível ${f(p.level)}</span></button>`).join('') || '<p class="vaz">Nenhum Pokémon com esse nome.</p>';
 }
+function nenhum() { // nada escolhido: a tela espera o clique
+  vez++; pk = anuncio = R = null; $('busca').hidden = $('colar').hidden = $('aval').hidden = $('duas').hidden = true; $('esc').hidden = false; pintarFila();
+}
 async function escolher(p, an = null, denovo = false) {
-  const minha = ++vez; pk = p; anuncio = an; R = null; opcao = 'bom'; todasVendas = false; $('busca').hidden = $('colar').hidden = true; pintarFila();
+  const minha = ++vez; pk = p; anuncio = an; R = null; opcao = 'bom'; todasVendas = false; $('busca').hidden = $('colar').hidden = $('esc').hidden = true; $('aval').hidden = false; pintarFila();
   const s = desenho(p); $('im').hidden = !s; if (s) $('im').src = s; $('nm').textContent = p.especie;
   $('at').textContent = [`Nível ${f(p.level)}`, `P${p.potencia}`, ...extras(p)].join(', ');
   $('an').textContent = 'Lendo as vendas no Mercado…'; $('aval').classList.add('lendo');
@@ -95,25 +98,26 @@ function pintarAnuncio() {
 }
 
 // ---------- quanto valem os meus ----------
-async function avaliarTodos() {
-  const minha = ++vezT, id = conta.id, l = meus().slice(0, quantos), pronto = new Map();
+async function avaliarTodos(ler = true) { // sem ler: só a lista, à espera do botão
+  const minha = ++vezT, id = conta.id, l = meus().slice(0, quantos), pronto = new Map(); somados = null; $('ler').hidden = ler; $('tn').hidden = !ler;
   const pinta = (fim) => {
     const da = (r) => r && r.preco != null && !MOTIVO[r.motivo], com = [...pronto.values()].filter(da);
     $('tn').textContent = f(com.reduce((s, r) => s + r.preco, 0));
-    $('tt').textContent = fim ? `Gemas, somando o preço para anunciar de ${com.length} Pokémon desta conta` : `Gemas até agora. Avaliando ${pronto.size + 1} de ${l.length}…`;
-    $('mais').hidden = !fim || meus().length <= quantos;
-    $('ts').innerHTML = l.map((p) => { const r = pronto.get(p); return `<button class="r" data-i="${meus().indexOf(p)}">${img(p)}<span><b>${esc(p.especie)}</b><br><span class="mu sm">nível ${f(p.level)}${r?.alvo?.nota != null ? `, nota ${f(r.alvo.nota, 1)}` : ''}</span></span><span class="mu sm x">${extras(p).join(', ')}</span><span class="mu sm x">${!r ? '' : r.error ? esc(r.error) : MOTIVO[r.motivo] ? 'o Mercado não aceita' : r.preco == null ? 'sem vendas parecidas' : r.poucas ? 'poucas vendas parecidas' : `de ${f(r.de)} a ${f(r.ate)}`}</span><span class="d">${!r ? '<span class="mu sm">lendo</span>' : !da(r) ? '<span class="mu">–</span>' : `<b>${f(r.preco)}</b><br><span class="mu sm">${r.poucas ? 'comece por' : 'anuncie por'}</span>`}</span></button>`; }).join('');
+    $('tt').textContent = !ler ? `Veja o preço de ${l.length > 1 ? `${l.length} Pokémon` : 'um Pokémon'} desta conta de uma vez. Leva alguns segundos por Pokémon.` : fim ? `Gemas, somando o preço para anunciar de ${com.length} Pokémon desta conta` : `Gemas até agora. Avaliando ${pronto.size + 1} de ${l.length}…`;
+    $('mais').hidden = !fim || !ler || meus().length <= quantos;
+    $('ts').innerHTML = l.map((p) => { const r = pronto.get(p); return `<button class="r" data-i="${meus().indexOf(p)}">${img(p)}<span><b>${esc(p.especie)}</b><br><span class="mu sm">nível ${f(p.level)}${r?.alvo?.nota != null ? `, nota ${f(r.alvo.nota, 1)}` : ''}</span></span><span class="mu sm x">${extras(p).join(', ')}</span><span class="mu sm x">${!r ? '' : r.error ? esc(r.error) : MOTIVO[r.motivo] ? 'o Mercado não aceita' : r.preco == null ? 'sem vendas parecidas' : r.poucas ? 'poucas vendas parecidas' : `de ${f(r.de)} a ${f(r.ate)}`}</span><span class="d">${!r ? ler ? '<span class="mu sm">lendo</span>' : '' : !da(r) ? '<span class="mu">–</span>' : `<b>${f(r.preco)}</b><br><span class="mu sm">${r.poucas ? 'comece por' : 'anuncie por'}</span>`}</span></button>`; }).join('');
   };
+  if (!ler) { $('ler').textContent = l.length > 1 ? `Avaliar estes ${l.length}` : 'Avaliar'; return pinta(true); }
   let ruins = 0;
   for (const p of l) { pinta(false); const r = await avaliar(id, p); if (minha !== vezT || vista !== 'todos') return; pronto.set(p, r); ruins = r.error ? ruins + 1 : 0; if (ruins >= 3) { for (const q of l) if (!pronto.has(q)) pronto.set(q, { error: r.error }); break; } } // a conta caiu: não insiste
-  pinta(true);
+  pinta(true); somados = id;
 }
 
 // ---------- telas e contas ----------
-function ver(v) { vista = v; $('um').hidden = v !== 'um'; $('todos').hidden = v !== 'todos'; [...$('seg').children].forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === v)); if (v === 'todos') avaliarTodos(); else vezT++; }
-function usarConta(c, avalia = true) {
+function ver(v) { vista = v; $('um').hidden = v !== 'um'; $('todos').hidden = v !== 'todos'; [...$('seg').children].forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === v)); if (v !== 'todos') vezT++; else if (somados !== conta?.id) avaliarTodos(false); }
+function usarConta(c) {
   conta = c; quantos = LOTE; [...$('contas').children].forEach((x) => x.setAttribute('aria-pressed', x.dataset.id === c.id)); guarda.por('precos.conta', c.id);
-  $('busca').hidden = $('colar').hidden = true; $('bq').value = ''; if (avalia) escolher(meus()[0]); if (vista === 'todos') avaliarTodos();
+  $('bq').value = ''; nenhum(); if (vista === 'todos') avaliarTodos(false);
 }
 async function receber(a) { // anúncio do Mercado
   if (!a?.ficha || !conta) return;
@@ -121,9 +125,9 @@ async function receber(a) { // anúncio do Mercado
   p.anuncioId = a.id; if (vista !== 'um') ver('um'); escolher(p, a);
 }
 // ficha de qualquer Pokémon, colada do jogo
-let vezC = 0, esperaC = null;
+let vezC = 0;
 async function lerColada() {
-  const t = $('ct').value.trim(), minha = ++vezC; $('ce').textContent = ''; if (!t) return;
+  const t = $('ct').value.trim(), minha = ++vezC; $('ce').textContent = t ? '' : 'Cole a ficha primeiro.'; if (!t) return;
   const r = C.daFicha(window.lerFicha(t), t); if (r.erro) { $('ce').textContent = r.erro; return; }
   const p = await API.especie(r.p); if (minha !== vezC || $('colar').hidden) return;
   if (!p) { $('ce').textContent = `Não conheço a espécie "${r.p.especieNome || '#' + r.p.speciesId}".`; return; }
@@ -137,8 +141,8 @@ clique('gd', (b) => escolher(meus()[+b.dataset.i])); $('bq').oninput = pintarBus
 clique('tres', (b) => { opcao = b.dataset.e; pedir(); });
 clique('ts', (b) => { ver('um'); escolher(meus()[+b.dataset.i]); });
 clique('pouco', (b) => { if (b.id === 'denovo') escolher(pk, anuncio, true); });
-clique('anun', (b) => { if (b.id === 'fecharAn') escolher(meus()[0]); });
-$('ct').oninput = () => { clearTimeout(esperaC); esperaC = setTimeout(lerColada, 300); };
+clique('anun', (b) => { if (b.id === 'fecharAn') nenhum(); });
+$('ct').oninput = () => { vezC++; $('ce').textContent = ''; }; $('cv').onclick = lerColada; $('ler').onclick = () => avaliarTodos();
 $('vt').onclick = () => { todasVendas = !todasVendas; listas(); };
 $('mais').onclick = () => { quantos += LOTE; avaliarTodos(); };
 $('cp').onclick = async () => { try { await navigator.clipboard.writeText($('cp').dataset.v); $('cp').textContent = 'Copiado'; } catch { $('cp').textContent = 'Não deu para copiar'; } };
@@ -147,8 +151,8 @@ async function comecar() {
   contas = (await API.contas()).filter((c) => c.pokemons.length);
   if (!contas.length) return avisar('Nenhuma conta do PokeIdle está aberta e logada. Entre em uma na tela Contas e volte aqui.');
   $('contas').innerHTML = contas.map((c) => `<button data-id="${esc(c.id)}" aria-pressed="false">${esc(c.nome)}</button>`).join(''); $('contas').hidden = contas.length < 2;
-  const a = await API.pendente(); avisar(''); usarConta(contas.find((c) => c.id === guarda.ler('precos.conta')) || contas[0], !a?.ficha);
-  if (a?.ficha) { await receber(a); if (!pk) escolher(meus()[0]); }
+  const a = await API.pendente(); avisar(''); usarConta(contas.find((c) => c.id === guarda.ler('precos.conta')) || contas[0]);
+  if (a?.ficha) await receber(a);
   API.aoAnuncio(receber);
 }
 comecar();

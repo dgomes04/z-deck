@@ -19,12 +19,11 @@ contextBridge.exposeInMainWorld('ZDeckContas', {
   },
 });
 
-// Simulador de PvP: regras do jogo, Pokémon das contas e os pedidos que ele faz pela conexão da conta
+// Simulador de PvP: regras do jogo, Pokémon das contas e as partidas gravadas. Não pergunta nada ao jogo
 contextBridge.exposeInMainWorld('ZDeckPvp', {
   regras: () => ipcRenderer.invoke('pvp:regras').catch(() => null),
   contas: () => ipcRenderer.invoke('ferramentas:pokemons').catch(() => []),
   partidas: () => ipcRenderer.invoke('pvp:partidas').catch(() => []),
-  pedir: (id, qual, arg) => ipcRenderer.invoke('pvp:pedir', String(id), String(qual), arg).catch(() => ({ error: 'não deu para ler agora' })),
 });
 
 // Precificador: os Pokémon das contas, as vendas e os anúncios parecidos. Só leitura

@@ -3,7 +3,7 @@
 
 <p align="center">App gratuito para Windows que cuida das suas contas do <b><a href="https://pokeidle.io">PokeIdle</a></b> num lugar só: até 4 contas lado a lado, as lives oficiais da Twitch e da Kick juntando pontos, os bônus do jogo renovados sozinhos, ferramentas de cálculo e avisos no computador e no Discord.</p>
 
-<p align="center"><b><a href="https://github.com/dgomes04/z-deck/releases/latest">Baixar para Windows</a></b> · <a href="https://github.com/dgomes04/z-deck/releases/download/v2.1.0/z-deck-apresentacao.mp4">Baixar o vídeo com som</a></p>
+<p align="center"><b><a href="https://github.com/dgomes04/z-deck/releases/latest">Baixar para Windows</a></b> · <a href="https://github.com/dgomes04/z-deck/releases/download/v2.1.0/z-deck-apresentacao.mp4">Baixar o vídeo com som</a> · <a href="https://livepix.gg/zeeqtae">Apoie o projeto</a></p>
 
 <p align="center"><img src="docs/midia/apresentacao.webp" width="960" alt="Apresentação do Z Deck: as contas lado a lado, os pontos das lives virando XP, o Precificador e o Simulador de PvP"></p>
 
@@ -28,8 +28,6 @@ Uma carta por conta, com o Pokémon em campo, o XP e o ouro por hora e a sessão
 - Até 4 contas em **colunas**, **grade** ou **foco**. Fechar uma conta para o farm dela e libera a memória, sem perder o login.
 - **Modo leve**: fecha a página do jogo e mantém só a conexão, com um painel de sessão, custos, mochila e drops.
 - **Troca de hunt** por XP, ouro, shiny, Outland, Top Catch ou um Pokémon específico.
-- **Repor itens**: bolas, poções e revives comprados na loja do jogo, só com ouro, com a sua regra e uma reserva que nunca é gasta. Se você ligar.
-- **Ovos** na chocadeira, se você ligar.
 - A janela de voto abre sozinha, se você quiser, mas o clique é sempre seu.
 
 ### Lives
@@ -38,9 +36,12 @@ Uma carta por conta, com o Pokémon em campo, o XP e o ouro por hora e a sessão
 - Pega o baú da Twitch, lê os saldos e mostra o histórico.
 - Renova os bônus do jogo (XP, Captura e Shiny Boost) com os pontos dos canais, com um mínimo que ele nunca gasta.
 
+### Guias
+Um atalho no menu abre, no navegador, os guias do [pokeidleguide.io](https://pokeidleguide.io/#guias), site da comunidade feito por outras pessoas.
+
 ### Ferramentas
-- **Simulador de PvP**, feito aqui: chance de vitória contra qualquer adversário no tabuleiro, sugestões para melhorar o time e a comparação com as suas partidas ranqueadas. As regras vêm dos arquivos públicos do jogo e se renovam sozinhas.
-- **Precificador**, feito aqui: mostra por quanto anunciar cada Pokémon, pelas vendas parecidas dos últimos 30 dias e pelos anúncios de agora. Lê o Mercado pela sua conta aberta e não anuncia nem compra nada.
+- **Simulador de PvP**, feito aqui: chance de vitória no tabuleiro contra quem você já enfrentou, contra uma ficha colada ou contra um time montado à mão, sugestões para melhorar o time e a comparação com as suas ranqueadas. As partidas são gravadas enquanto o app está aberto, e nada é perguntado ao jogo. As regras vêm dos arquivos públicos dele.
+- **Precificador**, feito aqui: mostra por quanto anunciar cada Pokémon, pelas vendas parecidas dos últimos 30 dias e pelos anúncios de agora. Lê o Mercado pela sua conta aberta, só quando você clica, e não anuncia nem compra nada.
 - **Calculadora de poder**: PvE e PvP em qualquer nível, com e sem Z-Move e AoE.
 - **Comparar**: dois Pokémon no mesmo nível.
 
@@ -52,13 +53,12 @@ Cada tipo de aviso pode ir para o computador, para o Discord, para os dois ou pa
 
 Os avisos só saem com o Z Deck aberto, mesmo minimizado.
 
-## Extensões opcionais
+## Extensão opcional
 
-Em **Configurações, Extensões**, ou na primeira abertura, um clique adiciona. O Z Deck baixa da loja oficial do Chrome, confere a assinatura e atualiza sozinho. Quem já usa no Brave, Chrome ou Edge não precisa fazer nada.
+Em **Configurações, Extensão /hunt**, ou na primeira abertura, um clique adiciona. O Z Deck baixa da loja oficial do Chrome, confere a assinatura e atualiza sozinho. Quem já usa no Brave, Chrome ou Edge não precisa fazer nada.
 - **/hunt for PokeIdle**: necessária para a troca automática de hunt.
-- **Rotom Sniper**: necessária para o Snipe.
 
-São projetos de outras pessoas, sem ligação com o Z Deck, e não vêm junto com o app.
+É um projeto de outra pessoa, sem ligação com o Z Deck, e não vem junto com o app.
 
 ## Rodar pelo código
 
@@ -86,8 +86,12 @@ npm run dist       # gera o instalador em dist/
 ## Avisos
 
 - A Twitch e a Kick podem não gostar de pontos farmados com várias contas no mesmo IP.
-- O PokeIdle permite até 4 contas por pessoa e permite automação (veja os Termos do jogo).
-- Automação que compra itens usa só ouro do jogo; nada é comprado com diamante, gema ou dinheiro.
+- O PokeIdle permite até 4 contas por pessoa. Os [Termos do jogo](https://pokeidle.io/terms) proíbem automação externa. Em dezembro de 2026, a equipe do jogo avisou no chat que a troca de hunt e os resgates da Twitch e da Kick continuam permitidos, e que RMT, PvP, Torre e tudo o que prejudique outros jogadores não são. As regras podem mudar: confira antes de ligar qualquer automação.
+- O Z Deck não compra, não vende, não anuncia e não luta por você.
+
+## Apoie
+
+O Z Deck é gratuito e continua completo para todo mundo. Quem quiser ajudar pode mandar um Pix de qualquer valor a partir de R$ 1,00 em **[livepix.gg/zeeqtae](https://livepix.gg/zeeqtae)**. O apoio não libera nada a mais no app nem no jogo.
 
 ## Licença
 

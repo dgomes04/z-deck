@@ -41,5 +41,15 @@ const doJogo = (msg) => { const out = [], c = { mandar: (x) => out.push(x), Date
 const at = (g, n, tr) => (tr ? { g, n, tr: 1 } : { g, n, e: 6, cs: g ? 5 : 8, nv: 1, mhp: 9 }), jogo = (atores, x = {}) => ({ t: 'pvp', partida: { id: 5, venci: false, oponente: { nick: 'Rival', pontos: 10 }, replay: { atores }, ...x } });
 T['lê a partida e separa o meu lado do dele'] = () => [0, 1].every((dele) => { const [r] = doJogo(jogo([at(0, 'a'), at(1, 'b'), at(dele, 'Rival', 1), at(1 - dele, 'Eu', 1)])); return r.p.ele[0].casa === (dele ? 5 : 8) && r.p.eu[0].casa === (dele ? 8 : 5); });
 T['ignora mensagem quebrada, sem gravação ou sem rival'] = () => !doJogo('{"t":"pvp","replay"').length && !doJogo({ t: 'pvp', partida: { id: 1 } }).length && !doJogo(jogo([at(0, 'a')])).length && !doJogo({ t: 'chat', x: '"t":"pvp" "replay"' }).length;
+T['grava o Z-Move, o shiny e o número dos meus'] = () => {
+  const at2 = (g, s, x) => ({ g, s, n: 'P', e: 6, cs: 1 + s, nv: 455, mhp: 17748, sh: 0, pid: 100 + s, ...x }), m = jogo([at2(0, 1), at2(1, 2, { sh: 1 }), at(0, 'Rival', 1), at(1, 'Eu', 1)]);
+  m.partida.replay.golpes = [{ n: 'Ember', t: 'FIRE', pw: 40 }, { n: 'TM FIRE', t: 'FIRE', pw: 900 }]; m.partida.replay.quadros = [{ t: 1 }, { a: [1, 2, 0, 50, 0, 1, 1, 2, 1, 900, 0, 1] }, { a: [2, 1, 0] }];
+  const [r] = doJogo(m), [d] = r.p.ele, [e] = r.p.eu; return d.z.join() === 'FIRE,900' && d.id === undefined && e.z === 0 && e.sh === 1 && e.id === 102;
+};
+T['estima o adversário pela vida, com o nível certo'] = () => {
+  const C = require('../src/ferramentas/pvp/conta.js'), R = { especies: { 6: { n: 'X', b: [78, 84, 78, 109, 85], t: ['FIRE'], g: [], lend: 0, alc: 1, rec: .04 } }, mult: { 100: 1, 200: 1.05, 300: 1.1, 400: 1.25, 500: 2, 110: 3, 210: 3.15, 310: 3.3, 410: 3.75, 510: 6 }, expo: { hp: .95, atk: .8, def: .8, spAtk: .8, spDef: .8 }, vida: 1.5, z: [900, 1800], zCd: 6e4 };
+  for (const [nv, hp, sh] of [[455, 17748, 0], [90, 3000, 0], [500, 60000, 1], [500, 90000, 0]]) { const p = C.estimar(R, { e: 6, nv, hp, sh, z: ['FIRE', 1800] }), l = C.lutador(R, M.nivelPvp, p, 0); if (l.nv !== nv || Math.abs(l.hp / hp - 1) > .01 || p.shiny !== !!sh || !p.zmoveInicial || l.golpes.length !== 1) return false; }
+  return C.estimar(R, { e: 7, nv: 1, hp: 1 }) === null && C.estimar(R, { e: 6, nv: 0, hp: 1 }) === null;
+};
 T['só usa a formação gravada se o time for o mesmo'] = () => { const c = {}; vm.createContext(c); vm.runInContext(trecho(le('src/ferramentas/pvp/pvp.js'), 'function casasDe', 'return r; }') + ';this.f = casasDe;', c); const l = [{ e: 6, casa: 1 }, { e: 9, casa: 2 }, { e: 6, casa: 3 }], s = (...x) => x.map((speciesId) => ({ speciesId })); return c.f(l, s(6, 6, 9)).join() === '1,3,2' && c.f(l, s(6, 9)) === null && c.f(l, s(6, 9, 9)) === null; };
 (async () => { let ruins = 0; for (const [n, f] of Object.entries(T)) { let ok; try { ok = await f(); } catch (e) { console.log(e.message); } if (!ok) ruins++; console.log(ok ? 'ok    ' : 'FALHOU', n); } console.log(ruins ? `${ruins} falharam` : `${Object.keys(T).length} testes passaram`); process.exit(ruins ? 1 : 0); })();

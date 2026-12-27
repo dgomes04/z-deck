@@ -1,6 +1,6 @@
 # Plano de testes: simulador de PvP
 
-Situação em 25/12/2026: cálculo conferido com 32 partidas ranqueadas gravadas, 8 por conta. Falta ver na tela com as contas reais (testes **R**).
+Situação em 27/12/2026: cálculo conferido com 32 partidas ranqueadas gravadas, 8 por conta. Desde a 2.2.0 o Simulador não pergunta nada ao jogo. Falta ver na tela com as contas reais (testes **R**).
 
 ## O que estava errado
 
@@ -10,6 +10,8 @@ O jogo só mostra a posição do adversário na gravação da partida. O simulad
 
 - O app guarda a posição real dos dois times em cada ranqueada jogada com a conta aberta, no modo leve também.
 - Adversário já enfrentado: vale a formação que ele usou. Adversário novo: média de 8 formações prováveis.
+- Adversário sem ficha salva: a força é estimada pelo nível, pela vida, pelo shiny e pelo Z-Move da gravação. Nas 32 partidas, acerta o vencedor em 23, o mesmo que com a ficha completa, com um pouco menos de precisão na chance (erro de 0,18 contra 0,14). O ajuste foi feito nessas mesmas 32, então pode errar mais em outras.
+- Seu time: o da última ranqueada gravada ou o que você guardou, o que for mais novo. Sem nenhum dos dois, os 5 mais fortes, com aviso.
 - Posição geral: uma só para todas as partidas. Só muda se a nova for pelo menos 2 pontos melhor, também contra adversários que ficaram fora da busca.
 
 ## Testes
@@ -33,3 +35,9 @@ O jogo só mostra a posição do adversário na gravação da partida. O simulad
 | 13 | Muitas partidas | Ficam as últimas 800 e 60 gravações | A |
 | 14 | Partida com a conta em modo leve | É gravada | R |
 | 15 | Aba Acertos depois de novas partidas | Usa a posição real | R |
+| 16 | Abrir, trocar de conta e usar as três abas | Nenhuma mensagem enviada ao jogo | A |
+| 17 | Estimar pela vida: nível baixo, alto, shiny, vida fora do comum | Mesmo nível e mesma vida | A |
+| 18 | Conta sem partidas gravadas | Mais fortes, com aviso, e explica como a lista enche | cópia |
+| 19 | Mudar o time e guardar; voltar ao meu time | Fica depois de fechar; os botões somem quando não há mudança | cópia |
+| 20 | Colar ficha boa, cortada, de espécie desconhecida e várias juntas | Entra na linha certa ou explica o motivo | cópia |
+| 21 | Pokémon do time vendido ou evoluído | Usa os que restam, sem travar | R |

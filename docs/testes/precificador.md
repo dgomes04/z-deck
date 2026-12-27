@@ -17,6 +17,9 @@ Automático: `node testes/precos.test.js` (38 casos). "Cópia" = conferido na c�
 | Leitura | Anúncios não respondem | Preço só pelas vendas, avisando | automático e cópia |
 | Leitura | Você com o Mercado aberto no jogo | Cada resposta vai para quem pediu | automático |
 | Segurança | Mensagens enviadas ao jogo | Só as duas de leitura, uma por vez, com pausa | automático |
+| Clique | Abrir, trocar de conta ou de aba | Não lê o Mercado e pede para escolher | automático e cópia |
+| Clique | Clicar em um Pokémon, em "Avaliar estes" ou no "Avaliar" do Mercado | Lê só o que foi pedido | automático |
+| Clique | Colar a ficha | Só lê depois de "Ver preço" | automático |
 | Tela | Trocar de Pokémon ou de conta antes de terminar | Só o último aparece | cópia |
 | Tela | Nome de vendedor com código HTML | Aparece como texto | cópia |
 | Tela | "Avaliar" do Mercado, com a tela aberta ou fechada, em Gemas e em ouro | Compara, ou avisa que só compara Gemas | cópia |

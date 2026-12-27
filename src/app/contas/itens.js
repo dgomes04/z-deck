@@ -69,7 +69,7 @@ function itensDaConta(id) {
   vend.sort((a, b) => (b.gemas - a.gemas) || ((b.ouro || 0) - (a.ouro || 0)));
   return {
     farm, vend, vendGemas: vend.reduce((t, x) => t + x.gemas, 0),
-    ultraDura: horas, autoUltra: reporLiga('bola'),
+    ultraDura: horas,
     usaUltra: (i.bolas || []).some(b => b.usa && /^ultra/i.test(b.nome)),
   };
 }
