@@ -339,7 +339,7 @@ async function naTela(js) {
 // Pergunta ao GitHub qual é a versão publicada mais nova. Não manda nada sobre você nem baixa nada sozinho (quem baixa é atualizar.js, com um clique).
 let ultima = null;
 ipcMain.handle('versao:nova', async () => {
-  if (ultima && Date.now() - ultima.em < 3 * 3600e3) return ultima;
+  if (ultima && Date.now() - ultima.em < 50 * 60e3) return ultima;
   try {
     // instalado, pergunta no mesmo lugar de onde baixa: o botão só aparece com os arquivos já no ar. Se não der, ou pelo código, pergunta ao site
     let versao = app.isPackaged ? await atualizar().procurar().catch(() => null) : null;

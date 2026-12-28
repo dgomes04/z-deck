@@ -19,6 +19,7 @@ const AVISO_DE = {
   voto: ['check', 'Voto liberado', 'Já dá para votar de novo.', 1, 1],
   bonus: ['gift', 'Bônus do jogo', 'Resgatado ou sem pontos para resgatar.', 0, 0],
   resumo: ['chart', 'Resumo do dia', 'Shinies, drops, XP, ouro e pontos numa mensagem só.', 0, 1],
+  versao: ['baixar', 'Versão nova do Z Deck', 'Uma vez só por versão.', 1, 0],
 };
 const avisoLigado = (tipo, onde) => { const v = cfg.settings.avisos?.[tipo]?.[onde]; return v === undefined ? !!AVISO_DE[tipo]?.[onde === 'pc' ? 3 : 4] : !!v; };
 const avisoOnde = (k) => (avisoLigado(k, 'pc') ? 1 : 0) + (avisoLigado(k, 'dc') ? 2 : 0); // 3 nos dois, 1 só computador, 2 só Discord, 0 nenhum

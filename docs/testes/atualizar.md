@@ -24,9 +24,12 @@ Automático: `node testes/atualizar.test.js` (a lógica) e `npm run test:telas` 
 | 16 | Janela pequena e grande | Legível, sem cortes | automático (telas) |
 | 17 | Instalado para todos os usuários do PC | O Windows pede permissão; negar mantém a versão atual | à mão |
 | 18 | Comandar o app instalado pela porta dos testes | Não existe no instalador | automático |
-| 19 | Da 2.3 publicada para a seguinte, pelo GitHub | Atualiza com as contas conectadas | app real |
+| 19 | App aberto por dias, ou escondido perto do relógio | Procura de hora em hora e avisa no computador, uma vez por versão | automático (telas) |
+| 20 | Aviso desligado em Configurações, Avisos | Só o botão muda | automático (telas) |
+| 21 | Depois, e o app nunca é fechado | O botão volta a lembrar no dia seguinte | automático (telas) |
+| 22 | Da 2.3 publicada para a seguinte, pelo GitHub | Atualiza com as contas conectadas | app real |
 
-Situação em 28/12/2026: na versão empacotada, já conferidos 3, 5, 7 e 9 com a biblioteca real. Faltam 10 a 13 com instalação de verdade, 17 e 19: não publicar antes de 10 a 13.
+Situação em 28/12/2026: conferidos com o app instalado 10, 12, 13 e 17 (permissão aceita), da 2.3.0 para uma 2.3.1 de teste: quatro contas conectadas e 2,9 MB baixados em vez de 84. Na versão empacotada, 3, 5, 7 e 9. Faltam 11 com instalação de verdade, 17 negando a permissão e 22.
 
 Antivírus: o Kaspersky acusou `HEUR:Backdoor.Win32.Agent.gen` nos instaladores de teste, que têm outro nome e outra identificação, com e sem a porta de testes. O instalador com a configuração real passou. A causa não foi descoberta. Conferir o instalador final no antivírus antes de cada publicação.
 

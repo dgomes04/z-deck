@@ -5,7 +5,7 @@ const APOIO = 'livepix.gg/zeeqtae';
 
 // ---------- novidades ----------
 const NOVIDADES = [
-  ['2.3.0', 'Dezembro de 2026', ['Atualizar pelo próprio Z Deck: quando sair uma versão, clique em Atualizar, lá em cima, sem baixar o instalador de novo']],
+  ['2.3.0', 'Dezembro de 2026', ['Atualizar pelo próprio Z Deck: quando sair uma versão, clique em Atualizar, lá em cima, sem baixar o instalador de novo', 'Aviso no computador quando sai uma versão, para quem deixa o Z Deck sempre aberto']],
   ['2.2.0', 'Dezembro de 2026', ['O Z Deck segue as novas regras do PokeIdle sobre automação: a troca de hunt e os resgates da Twitch e da Kick continuam', 'Saíram as compras na loja, os ovos e a extensão de compras do Mercado, com tudo o que elas tinham guardado no PC', 'Simulador de PvP sem perguntar nada ao jogo: usa as suas partidas gravadas, e dá para colar a ficha do adversário e guardar o seu time', 'O menu da conta voltou a funcionar com o mouse: Tirar do hub, Fechar conta e Tornar principal', 'O Precificador só consulta o Mercado quando você clica', 'Guias no menu: abre os guias da comunidade no navegador', 'Botão Apoiar, para quem quiser ajudar o projeto', 'Conferir os bônus não abre mais janelas dentro do jogo']],
   ['2.1.1', 'Dezembro de 2026', ['O Precificador avalia qualquer Pokémon, não só os seus: use Colar ficha', 'Fichas coladas de Pokémon de Outland são lidas como a espécie certa']],
   ['2.1.0', 'Dezembro de 2026', ['Precificador novo: mostra sozinho por quanto anunciar cada Pokémon', 'O resgate automático usa o preço de cada canal e renova o XP mais cedo', 'Atividade mais limpa: esperar por pontos ocupa uma linha só, e dá para limpar a lista', 'Contas no modo leve não são mais levadas para a hunt errada', 'O medidor de memória abre a lista do que está gastando', 'Lista de lives mais simples', 'A janela abre onde você deixou']],
@@ -18,7 +18,14 @@ const temNova = () => !!versao.versao && maisNova(versao.versao, versao.atual);
 const pontoNovo = () => { $('novd').hidden = $('bnov').classList.contains('sai') || cfg.settings.novVisto === NOVIDADES[0][0]; };
 
 // ---------- atualizar pelo app ----------
-let atl = { etapa: 'parado', pode: false }, atlDepois = false, atlSaindo = false;
+let atl = { etapa: 'parado', pode: false }, atlDepois = 0, atlSaindo = false; // atlDepois: até quando não lembrar
+const adiada = () => Date.now() < atlDepois;
+// quem deixa o app sempre aberto, ou escondido perto do relógio, fica sabendo por um aviso do Windows: um só por versão
+function avisarVersao() {
+  if (!temNova() || cfg.settings.versaoAvisada === versao.versao) return;
+  cfg.settings.versaoAvisada = versao.versao; save();
+  avisar('versao', `Saiu o Z Deck ${curta(versao.versao)}`, 'Abra o Z Deck e clique em Atualizar, lá em cima. Leva um minuto.', { everyMin: 0 });
+}
 const curta = (v) => String(v || '').replace(/\.0$/, '');
 const atlVersao = () => escHub(curta(atl.versao || versao.versao));
 // o que o cartão diz em cada etapa; vazio = não há nada a atualizar
@@ -26,14 +33,14 @@ function atlCartao() {
   const v = atlVersao(), site = '<button class="bt" data-site="baixar">Baixar pelo site</button>', c = (t, p, b, meio = '') => `<b>${t}</b><p>${p}</p>${meio}<div class="fx wrap">${b}</div>`;
   if (atl.etapa === 'baixando') return c(`Baixando a versão ${v}`, '<span id="atlP"></span>', '<button class="bt" data-atl="cancelar">Cancelar</button>', '<div class="atlB" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100"><i></i></div>');
   if (atl.etapa === 'pronta' && atlSaindo) return c(`Instalando a versão ${v}`, 'O Z Deck vai fechar e abrir de novo sozinho.', '');
-  if (atl.etapa === 'pronta' && atlDepois) return c(`A ${v} entra quando você fechar o app`, 'Feche em Sair, no ícone perto do relógio. Na próxima vez que abrir, ele já estará atualizado.', '<button class="bt" data-atl="reiniciar">Reiniciar agora</button>');
+  if (atl.etapa === 'pronta' && adiada()) return c(`A ${v} entra quando você fechar o app`, 'Feche em Sair, no ícone perto do relógio, ou reinicie por aqui. Se ficar aberto, o botão volta amanhã.', '<button class="bt" data-atl="reiniciar">Reiniciar agora</button>');
   if (atl.etapa === 'pronta') return c(`Versão ${v} pronta`, 'O Z Deck fecha, instala e abre de novo. As lives e as contas param enquanto isso.', '<button class="bt a" data-atl="reiniciar">Reiniciar agora</button><button class="bt" data-atl="depois">Depois</button>');
   if (!temNova()) return '';
   if (atl.etapa === 'erro') return c(`Não deu para baixar a versão ${v}`, `${escHub(atl.motivo)} Você continua na ${escHub(curta(versao.atual))}.`, `<button class="bt a" data-atl="baixar">Tentar de novo</button>${site}`);
   return c(`Versão ${v} disponível`, `Você está na ${escHub(curta(versao.atual))}. As contas e as configurações continuam como estão.`, (atl.pode ? '<button class="bt a" data-atl="baixar">Atualizar</button>' : site.replace('"bt"', '"bt a"')) + '<button class="bt" data-site="novidades">Ver o que mudou</button>');
 }
 function pintarAtualizar() {
-  const b = $('bnov'), nome = atl.etapa === 'baixando' ? `Baixando ${atl.pct || 0}%` : atl.etapa === 'pronta' ? (atlDepois ? '' : 'Reiniciar') : temNova() ? 'Atualizar' : '';
+  const b = $('bnov'), nome = atl.etapa === 'baixando' ? `Baixando ${atl.pct || 0}%` : atl.etapa === 'pronta' ? (adiada() ? '' : 'Reiniciar') : temNova() ? 'Atualizar' : '';
   b.classList.toggle('sai', !!nome); b.classList.toggle('desce', atl.etapa === 'baixando');
   const icone = nome ? 'baixar' : 'sparkles'; if (b.dataset.ic !== icone) { b.dataset.ic = icone; b.querySelector('svg')?.remove(); b.insertAdjacentHTML('afterbegin', ic(icone)); }
   b.querySelector('span').textContent = nome || 'Novidades'; b.title = nome ? `${nome}: versão ${curta(atl.versao || versao.versao)}` : ''; b.setAttribute('aria-label', b.title || 'Novidades');
@@ -46,7 +53,7 @@ function pintarAtualizar() {
 async function atlClique(o) {
   if (o === 'baixar') atl = await window.api.atualizarBaixar();
   if (o === 'cancelar') await window.api.atualizarCancelar();
-  if (o === 'depois') { atlDepois = true; pintarAtualizar(); abrirNovidades(false); $('bnov').focus(); return; }
+  if (o === 'depois') { atlDepois = Date.now() + 24 * 3600e3; pintarAtualizar(); abrirNovidades(false); $('bnov').focus(); return; }
   if (o === 'reiniciar') { atlSaindo = true; pintarAtualizar(); if (!await window.api.atualizarReiniciar()) atlSaindo = false; }
   pintarAtualizar();
 }
@@ -177,7 +184,7 @@ function boasVindas() {
   document.addEventListener('click', () => { if (!$('nov').hidden) abrirNovidades(false); });
   $('bapo').onclick = abrirApoio; $('guias').onclick = abrirGuias;
   $('ferrAbas').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) abrirFerramenta(b.dataset.f); };
-  const ver = async () => { versao = await window.api.versaoNova().catch(() => versao); pintarAtualizar(); };
-  pontoNovo(); setTimeout(ver, 10e3); setInterval(ver, 6 * 3600e3);
+  const ver = async () => { versao = await window.api.versaoNova().catch(() => versao); pintarAtualizar(); avisarVersao(); };
+  pontoNovo(); setTimeout(ver, 10e3); setInterval(ver, 3600e3); // de hora em hora, com o app aberto
   if (cfg.settings.novo) boasVindas();
 })();
