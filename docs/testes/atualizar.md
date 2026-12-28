@@ -23,9 +23,12 @@ Automático: `node testes/atualizar.test.js` (a lógica) e `npm run test:telas` 
 | 15 | Foco do teclado durante o progresso | Fica no Cancelar | automático (telas) |
 | 16 | Janela pequena e grande | Legível, sem cortes | automático (telas) |
 | 17 | Instalado para todos os usuários do PC | O Windows pede permissão; negar mantém a versão atual | à mão |
-| 18 | Da 2.3 publicada para a seguinte, pelo GitHub | Atualiza com as contas conectadas | app real |
+| 18 | Comandar o app instalado pela porta dos testes | Não existe no instalador | automático |
+| 19 | Da 2.3 publicada para a seguinte, pelo GitHub | Atualiza com as contas conectadas | app real |
 
-Situação em 28/12/2026: na versão empacotada, já conferidos 3, 5, 7 e 9 com a biblioteca real. Faltam 10 a 13 com instalação de verdade, 17 e 18: não publicar antes de 10 a 13.
+Situação em 28/12/2026: na versão empacotada, já conferidos 3, 5, 7 e 9 com a biblioteca real. Faltam 10 a 13 com instalação de verdade, 17 e 19: não publicar antes de 10 a 13.
+
+Antivírus: o Kaspersky acusou `HEUR:Backdoor.Win32.Agent.gen` nos instaladores de teste, que têm outro nome e outra identificação, com e sem a porta de testes. O instalador com a configuração real passou. A causa não foi descoberta. Conferir o instalador final no antivírus antes de cada publicação.
 
 ## Ao publicar
 

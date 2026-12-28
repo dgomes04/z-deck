@@ -7,7 +7,7 @@ const RAIZ = path.join(__dirname, '..', '..'), SRC = path.join(RAIZ, 'src'); // 
 // mantém a mesma pasta de dados (logins, config) tanto rodando pelo atalho quanto instalado
 const { lerAnterior, pastaDeDados, iniciosAntigos } = require('./anterior.js'), ANTERIOR = lerAnterior(RAIZ);
 app.setPath('userData', process.env.PL_USERDATA || pastaDeDados(app.getPath('appData'), 'z-deck', ANTERIOR.pasta)); // PL_USERDATA: pasta separada pros testes
-const APP_ID = 'com.zdeck.app', TESTING = !!(process.env.PL_DEBUG_PORT || process.env.PL_SHOT);
+const APP_ID = 'com.zdeck.app', TESTING = !app.isPackaged && !!process.env.PL_DEBUG_PORT; // o app instalado não tem modo de teste
 // lives do mesmo site dividem um processo só (cada uma no seu repetia o site inteiro na memória). Contas do jogo têm partição própria e seguem separadas
 app.commandLine.appendSwitch('process-per-site');
 // o JavaScript das páginas prefere gastar menos memória a guardar código pronto: 4 lives da Twitch caem de uns 840 para 570 MB (cálculo pesado fica uns 25% mais lento)
@@ -191,48 +191,9 @@ app.whenReady().then(async () => {
   // nos testes: "test" = não grava a configuração; "nopoke" = não abre o PokeIdle
   const query = {};
   if (TESTING) query.test = '1';
-  if (process.env.PL_NOPOKE) query.nopoke = '1';
+  if (TESTING && process.env.PL_NOPOKE) query.nopoke = '1';
   win.loadFile(path.join(SRC, 'app', 'index.html'), Object.keys(query).length ? { query } : undefined);
-  // modo de teste: só com PL_DEBUG_PORT definido, e só aceita conexões do próprio PC
-  if (process.env.PL_DEBUG_PORT) {
-    require('http').createServer((req, res) => {
-      let body = '';
-      req.on('data', (c) => { body += c; });
-      req.on('end', async () => {
-        try {
-          let out;
-          if (req.url.startsWith('/shot')) {
-            const file = decodeURIComponent((req.url.split('file=')[1] || '').split('&')[0]);
-            out = body ? await win.webContents.executeJavaScript(body) : null; // dataURL de um webview
-            const titulo = decodeURIComponent((req.url.match(/[?&]janela=([^&]+)/) || [])[1] || '');
-            const alvo = titulo ? (BrowserWindow.getAllWindows().find(w => w.getTitle().includes(titulo)) || win) : win;
-            const png = out ? Buffer.from(String(out).split(',')[1], 'base64') : (await alvo.webContents.capturePage()).toPNG();
-            fs.writeFileSync(file, png); out = file;
-          }
-          else if (req.url.startsWith('/fake')) { // teste: roda no processo principal
-            out = await eval(body);
-          }
-          else if (req.url.startsWith('/input')) { // teste: clique/tecla de verdade na janela principal
-            const evs = JSON.parse(body || '[]');
-            win.focus(); win.webContents.focus();
-            for (const ev of evs) { win.webContents.sendInputEvent(ev); await new Promise(r => setTimeout(r, ev.type === 'char' ? 40 : 120)); }
-            out = evs.length;
-          }
-          else if (req.url.startsWith('/janela')) { // outra janela do app, pelo título (?t=...)
-            const t = decodeURIComponent((req.url.match(/[?&]t=([^&]+)/) || [])[1] || '');
-            out = await BrowserWindow.getAllWindows().find(w => w.getTitle().includes(t))?.webContents.executeJavaScript(body);
-          }
-          else out = await win.webContents.executeJavaScript(body);
-          res.end(JSON.stringify(out, null, 1));
-        } catch (e) { res.statusCode = 500; res.end(String(e && e.stack || e)); }
-      });
-    }).listen(+process.env.PL_DEBUG_PORT, '127.0.0.1');
-  }
-  if (process.env.PL_TESTJS)setTimeout(() => win.webContents.executeJavaScript(process.env.PL_TESTJS), 8000);
-  if (process.env.PL_SHOT) setTimeout(async () => { // print de teste
-    fs.writeFileSync(process.env.PL_SHOT, (await win.webContents.capturePage()).toPNG());
-    app.quit();
-  }, 20000);
+  if (TESTING) require(path.join(RAIZ, 'testes', 'porta.js'))(win); // comandos dos testes automáticos: essa pasta não vai no instalador
 });
 
 // roda nas lives sem esperar a página terminar de carregar (um arquivo pendurado travaria a leitura pra sempre)

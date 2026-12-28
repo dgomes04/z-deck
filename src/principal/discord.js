@@ -9,7 +9,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const http = require('http');
 
-const TESTE = process.env.PL_DEBUG_PORT && process.env.PL_DISCORD; // endereço falso só na cópia de teste
+const TESTE = !app.isPackaged && process.env.PL_DEBUG_PORT && process.env.PL_DISCORD; // endereço falso só na cópia de teste
 const API = TESTE || 'https://discord.com/api/v10';
 const SERVICO = TESTE ? TESTE + '/servico' : 'https://z-deck-avisos.zdeck-app.workers.dev';
 const APP_ID = '1583510478372741213'; // identificação pública do aplicativo do Z Deck no Discord
