@@ -375,7 +375,7 @@ async function naTela(js) {
 }
 
 // ---------- novidades e apoio ----------
-// Pergunta ao GitHub qual é a versão publicada mais nova. Não manda nada sobre você nem baixa nada sozinho.
+// Pergunta ao GitHub qual é a versão publicada mais nova. Não manda nada sobre você nem baixa nada sozinho (quem baixa é atualizar.js, com um clique).
 let ultima = null;
 ipcMain.handle('versao:nova', async () => {
   if (ultima && Date.now() - ultima.em < 3 * 3600e3) return ultima;
@@ -386,6 +386,20 @@ ipcMain.handle('versao:nova', async () => {
   } catch { return { atual: app.getVersion(), versao: null }; }
   return ultima;
 });
+// ---------- atualizar pelo app ----------
+let atualizador = null;
+function atualizar() { // só o app instalado sabe se atualizar; aberto pelo código, a tela manda para o site
+  if (atualizador) return atualizador;
+  const { autoUpdater, CancellationToken } = app.isPackaged ? require('electron-updater') : { autoUpdater: { on() {} }, CancellationToken: null };
+  autoUpdater.logger = null;
+  return atualizador = require('./atualizar.js').criar({ updater: autoUpdater, Token: CancellationToken, pode: app.isPackaged,
+    avisar: (e) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('atualizar', e); } });
+}
+ipcMain.handle('atualizar:estado', () => atualizar().estado());
+ipcMain.handle('atualizar:baixar', () => { atualizar().baixar(); return atualizar().estado(); });
+ipcMain.handle('atualizar:cancelar', () => atualizar().cancelar());
+ipcMain.handle('atualizar:reiniciar', () => atualizar().reiniciar(() => app.quit()));
+app.on('quit', (_e, codigo) => { atualizador?.aoSair(codigo); });
 ipcMain.handle('qr', async (_e, texto) => { try { return await require('qrcode').toDataURL(String(texto), { margin: 1, width: 440 }); } catch { return null; } });
 
 // processo de uma página, e a espera até ele fechar: reabrir antes reaproveitaria o processo cheio. Às vezes o Chromium

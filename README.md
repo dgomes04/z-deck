@@ -15,7 +15,7 @@
 2. Abra o arquivo. O Windows pode mostrar "O Windows protegeu o computador" (o app não tem assinatura paga): clique em **Mais informações → Executar assim mesmo**.
 3. Na primeira abertura, ele pede o nome da conta e pergunta o que pode fazer sozinho. **Tudo começa desligado.**
 
-Para atualizar, instale por cima: os logins e as configurações continuam.
+Para atualizar, clique em **Atualizar**, no alto do Z Deck, quando sair uma versão. Quem está na 2.2 ou antes precisa baixar o instalador mais uma vez e instalar por cima. Os logins e as configurações continuam.
 
 Os logins ficam salvos na sessão de cada site, dentro do app. **Nenhuma senha é guardada pelo app.**
 

@@ -1,4 +1,4 @@
-// Testes de usabilidade (docs/testes/usabilidade.md). Rodar: npm run test:telas
+// Testes de usabilidade (docs/testes/usabilidade.md). Rodar: npm run test:telas (só alguns: SO="parte do nome")
 // Abre duas cópias do app com pastas de dados temporárias: não usa as suas contas nem mexe nos seus dados.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), net = require('net');
 const RAIZ = path.join(__dirname, '..'), dorme = (ms) => new Promise((r) => setTimeout(r, ms)), abertos = [];
@@ -18,7 +18,7 @@ async function abrir(dados = fs.mkdtempSync(path.join(os.tmpdir(), 'zdeck-telas-
 const fechar = async (p) => { if (p.exitCode == null && !p.signalCode) { try { process.platform === 'win32' ? execFileSync('taskkill', ['/pid', String(p.pid), '/t', '/f'], { stdio: 'ignore' }) : p.kill(); } catch { /* já fechou */ } await dorme(700); } };
 const tecla = (k, o = '') => `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true${o} }))`;
 const certo = (v, m) => { if (!v) throw new Error(m); };
-let ruim = 0, feitos = 0; const t = async (nome, f) => { feitos++; try { await f(); console.log('ok   ', nome); } catch (e) { ruim++; console.log('FALHOU', nome, '\n       ', String(e.message).slice(0, 700)); } };
+let ruim = 0, feitos = 0; const SO = process.env.SO && new RegExp(process.env.SO, 'i'); const t = async (nome, f) => { if (SO && !SO.test(nome)) return; feitos++; try { await f(); console.log('ok   ', nome); } catch (e) { ruim++; console.log('FALHOU', nome, '\n       ', String(e.message).slice(0, 700)); } };
 
 // roda dentro da página: contraste, letra pequena, texto cortado, botão sem nome, alvo pequeno, sobra para o lado e id repetido
 const audita = () => {
@@ -90,7 +90,27 @@ async function diaADia() {
     certo((await a.principal('sites')).length === 0, 'abriu o navegador sem clique'); await a.clica("document.getElementById('apc')"); const s = await a.principal('sites'); certo(s.length === 1 && s[0] === 'https://' + await a.js('APOIO'), 'abriu ' + s); await a.js('fecharJanela(); 1'); await dorme(500);
     certo(!l.length, l.join('\n        '));
   });
-  const menu = async (id, item) => { await a.js("mostrarTela('inicio'); 1"); await dorme(500); await a.clica(`document.querySelector('#pokeCards [data-conta="${id}"]')`, 'right'); await a.clica(`[...document.querySelectorAll('#menuConta button')].find(b => b.textContent.trim() === '${item}')`); }, cartas = () => a.js("[...document.querySelectorAll('#pokeCards [data-conta]')].map(e => e.dataset.conta).join()"), lado = () => a.js("[...document.querySelectorAll('#ladoC [data-conta]')].map(e => e.dataset.conta).join()");
+  await t('Atualizar: as seis etapas, com o mouse, legíveis nos dois tamanhos', async () => {
+    const l = [], botao = () => a.js("document.querySelector('#bnov span').textContent"), cartao = () => a.js("document.getElementById('novAt').innerText"), bt = (o) => a.clica(`document.querySelector('#novAt [data-${o}]')`);
+    await a.principal(`global.pedidos = []; global.sites = []; { const { ipcMain, shell, BrowserWindow } = require('electron'); shell.openExternal = async (u) => { sites.push(u); };
+      global.etapa = (e) => BrowserWindow.getAllWindows().forEach(w => w.webContents.send('atualizar', { pode: true, versao: '9.4.0', ...e }));
+      for (const [k, v] of [['baixar', { pode: true, etapa: 'baixando', versao: '9.4.0', pct: 0 }], ['cancelar', undefined], ['reiniciar', true]]) { ipcMain.removeHandler('atualizar:' + k); ipcMain.handle('atualizar:' + k, () => { pedidos.push(k); return v; }); } } 1`);
+    const etapa = async (e) => { await a.principal(`etapa(${JSON.stringify(e)}); 1`); await dorme(250); };
+    for (const [w, h] of [[1440, 800], [760, 560]]) {
+      const ve = async (n) => l.push(...await limpa(a, `${n} ${w}`)); await a.js(`window.resizeTo(${w}, ${h}); mostrarTela('inicio'); abrirNovidades(false); atlDepois = atlSaindo = false; atl = { etapa: 'parado', pode: false }; versao = { atual: '9.3.0', versao: '9.4.0' }; pintarAtualizar(); 1`); await dorme(500);
+      certo(await botao() === 'Atualizar', 'o botão não avisou'); await a.clica("document.getElementById('bnov')"); await dorme(500); certo(/9\.4 disponível/.test(await cartao()) && /Baixar pelo site/.test(await cartao()) && !await a.js("!!document.querySelector('[data-atl=baixar]')"), 'sem instalador, devia oferecer só o site');
+      await etapa({ etapa: 'parado' }); await ve('disponível'); await bt('atl=baixar'); await dorme(300); certo(/Baixando a versão 9\.4/.test(await cartao()), 'não começou');
+      await a.js("document.querySelector('[data-atl=cancelar]').focus(); 1"); await etapa({ etapa: 'baixando', pct: 42, feito: 35, total: 84 }); certo(await botao() === 'Baixando 42%' && /35 de 84 MB/.test(await cartao()), 'progresso errado'); certo(await a.js("document.activeElement.dataset.atl === 'cancelar'"), 'o progresso roubou o foco'); await dorme(400); await ve('baixando');
+      await a.js('abrirNovidades(false); 1'); await etapa({ etapa: 'baixando', pct: 60, feito: 50, total: 84 }); certo(await botao() === 'Baixando 60%', 'parou com o painel fechado'); await a.js('abrirNovidades(true); 1'); await dorme(400); certo(await a.js("document.querySelector('.atlB').getAttribute('aria-valuenow') === '60'"), 'a barra não voltou'); await bt('atl=cancelar');
+      await etapa({ etapa: 'erro', motivo: 'A internet caiu ou está lenta demais.' }); certo(/Não deu para baixar/.test(await cartao()) && /continua na 9\.3/.test(await cartao()), 'erro sem explicação'); await ve('erro'); await bt('site=baixar'); await bt('atl=baixar'); await dorme(200);
+      await etapa({ etapa: 'pronta' }); certo(await botao() === 'Reiniciar', 'não avisou que está pronta'); await ve('pronta'); await bt('atl=depois'); await dorme(300); certo(await botao() === 'Novidades' && await a.js("document.getElementById('nov').hidden"), 'Depois não fechou'); await a.clica("document.getElementById('bnov')"); await dorme(500); await ve('depois');
+      await bt('atl=reiniciar'); await dorme(300); certo(/Instalando/.test(await cartao()), 'não avisou que vai fechar'); await ve('instalando');
+    }
+    const p = await a.principal('pedidos'), s = await a.principal('sites'); certo(p.join() === Array(2).fill('baixar,cancelar,baixar,reiniciar').join(), 'pedidos: ' + p); certo(s.length === 2 && s.every((u) => /z-deck\/releases\/latest$/.test(u)), 'sites: ' + s);
+    await a.js("window.resizeTo(1440, 800); atl = { etapa: 'parado', pode: true }; versao = { atual: '9.4.0', versao: '9.4.0' }; pintarAtualizar(); 1"); certo(await botao() === 'Novidades' && await a.js("document.getElementById('novAt').hidden && !document.getElementById('novOk').hidden"), 'depois de atualizar continuou avisando'); await a.js('abrirNovidades(false); 1');
+    certo(!l.length, l.join('\n        '));
+  });
+  const menu = async (id, item) => { await a.js("mostrarTela('inicio'); 1"); await dorme(500); for (let i = 0; i < 3 && !await a.js("!!document.querySelector('#menuConta')"); i++) await a.clica(`document.querySelector('#pokeCards [data-conta="${id}"]')`, 'right'); /* outra janela pegando o foco fecha o menu, de propósito: abre de novo */ await a.clica(`[...document.querySelectorAll('#menuConta button')].find(b => b.textContent.trim() === '${item}')`); }, cartas = () => a.js("[...document.querySelectorAll('#pokeCards [data-conta]')].map(e => e.dataset.conta).join()"), lado = () => a.js("[...document.querySelectorAll('#ladoC [data-conta]')].map(e => e.dataset.conta).join()");
   await t('menu da conta: cada opção faz o que diz, com o mouse', async () => {
     await menu('poke-2', 'Tornar principal'); certo(await a.js("cfg.settings.pokeMain === 'poke-2'"), 'não virou a principal'); certo(await a.js("!!document.querySelector('#pokeCards [data-conta=\"poke-2\"] .principal')"), 'a estrela não mudou no Início');
     await menu('poke-3', 'Fechar conta'); certo(await a.js("cfg.settings.pokeAccounts[2].fechada === true"), 'não fechou'); await menu('poke-3', 'Abrir conta'); certo(await a.js("cfg.settings.pokeAccounts[2].fechada === false"), 'não abriu');
@@ -108,6 +128,6 @@ async function diaADia() {
   await a.fechar();
 }
 (async () => {
-  try { await Promise.all([primeiraVez(), diaADia()]); } catch (e) { ruim++; console.log('FALHOU', e.message); } finally { for (const p of abertos) await fechar(p); }
+  try { await Promise.all([SO ? null : primeiraVez(), diaADia()]); } catch (e) { ruim++; console.log('FALHOU', e.message); } finally { for (const p of abertos) await fechar(p); }
   console.log(ruim ? `${ruim} de ${feitos} falharam` : `${feitos} testes passaram`); process.exit(ruim ? 1 : 0);
 })();

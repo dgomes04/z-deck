@@ -1,6 +1,6 @@
 {
   "name": "z-deck",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Z Deck",
   "license": "MIT",
   "author": "dgomes04",
@@ -11,7 +11,7 @@
   "main": "src/principal/main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis",
+    "dist": "electron-builder --win nsis --publish never",
     "test": "node testes/rodar.js",
     "test:telas": "node testes/telas.js"
   },
@@ -37,7 +37,13 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Z Deck"
+      "shortcutName": "Z Deck",
+      "artifactName": "Z-Deck-Setup-${version}.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "dgomes04",
+      "repo": "z-deck"
     }
   },
   "devDependencies": {
@@ -45,6 +51,7 @@
     "electron-builder": "^25.1.8"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "qrcode": "^1.5.4"
   }
 }
