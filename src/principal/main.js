@@ -548,11 +548,11 @@ app.on('web-contents-created', (_e, wc) => {
 });
 
 // ---------- bandeja (perto do relógio) e iniciar com o Windows ----------
-let tray = null, quitting = false, menuBandeja = () => {};
+let tray = null, quitting = false;
 require('./discord.js');
 const iniciaJunto = () => app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin;
 ipcMain.handle('inicio:ler', () => iniciaJunto());
-ipcMain.handle('inicio:definir', (_e, on) => { if (!TESTING) { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] }); menuBandeja(); } return iniciaJunto(); });
+ipcMain.handle('inicio:definir', (_e, on) => { if (!TESTING) { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] }); } return iniciaJunto(); });
 const SITES = { guias: 'https://pokeidleguide.io/#guias', apoio: 'https://livepix.gg/zeeqtae', novidades: 'https://github.com/dgomes04/z-deck/releases', baixar: 'https://github.com/dgomes04/z-deck/releases/latest',
   hunt: 'https://chromewebstore.google.com/detail/' + extensoes.IDS.hunt };
 ipcMain.handle('abrir:site', (_e, qual) => { if (Object.hasOwn(SITES, qual)) shell.openExternal(SITES[qual]); });
@@ -562,28 +562,32 @@ function reatarInicio() {
   const RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', reg = (a, f) => require('child_process').execFile('reg', a, f);
   reg(['query', RUN], (e, txt) => {
     const l = e ? [] : iniciosAntigos(txt, process.execPath, ANTERIOR.exe, APP_ID); if (!l.length) return;
-    app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] }); menuBandeja();
+    app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] });
     for (const n of l) reg(['delete', RUN, '/v', n, '/f'], () => {}); // duas entradas abririam o app duas vezes
   });
 }
 function setupTray(win, iconPath) {
-  if (TESTING) return;
   const show = () => { if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
+  const logo = (p, ms = 800) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]).catch(() => null); // app ocupado: o menu abre sem a situação
+  const sair = () => { quitting = true; app.quit(); }, inicio = () => { if (!TESTING) app.setLoginItemSettings({ openAtLogin: !iniciaJunto(), args: ['--hidden'] }); };
+  const menu = require('./bandeja.js').criar({
+    dados: async () => ({ versao: app.getVersion().replace(/\.0$/, ''), estado: 'Rodando', ...await logo(naTela('bandejaDados()')), inicio: iniciaJunto() }),
+    faz: async (item) => {
+      if (item === 'sair') return sair();
+      if (item === 'inicio') return inicio();
+      if (item === 'pausar') return logo(naTela('pausarAvisos()'));
+      show(); if (item !== 'abrir') await logo(naTela(`bandejaFaz(${JSON.stringify(item)})`));
+    },
+    reserva: () => tray?.popUpContextMenu(Menu.buildFromTemplate([{ label: 'Abrir Z Deck', click: show }, { label: 'Iniciar com o Windows', type: 'checkbox', checked: iniciaJunto(), click: inicio }, { type: 'separator' }, { label: 'Sair do Z Deck', click: sair }])),
+  });
+  if (TESTING) { global.menuBandeja = menu; return; }
   app.on('second-instance', show);
   const img = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 });
   tray = new Tray(img);
   reatarInicio();
   tray.setToolTip('Z Deck');
-  const menu = () => Menu.buildFromTemplate([
-    { label: 'Abrir Z Deck', click: show },
-    { label: 'Iniciar com o Windows', type: 'checkbox', checked: app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin,
-      click: (it) => { app.setLoginItemSettings({ openAtLogin: it.checked, args: ['--hidden'] }); tray.setContextMenu(menu()); } },
-    { type: 'separator' },
-    { label: 'Sair', click: () => { quitting = true; app.quit(); } },
-  ]);
-  menuBandeja = () => tray.setContextMenu(menu());
-  menuBandeja();
-  tray.on('click', show);
+  tray.on('right-click', () => menu.abrir());
+  tray.on('click', () => { menu.fechar(); show(); });
   // fechar a janela = continua rodando na bandeja (as lives e o jogo seguem)
   let avisou = false;
   win.on('close', (e) => {

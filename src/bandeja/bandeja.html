@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'"><title>Menu · Z Deck</title>
+<style>
+@font-face { font-family: Inter; src: url(../fontes/inter.woff2) format('woff2'); font-weight: 100 900; font-display: block; }
+:root { color-scheme: dark; --card: #1b233b; --card2: #25304f; --card3: #2f3c62; --line: #28324f; --line2: #3a4771; --text: #f2efe8; --muted: #a0a9c4; --accent: #ffc24b; --ink: #1c1503; }
+* { box-sizing: border-box; } html, body { margin: 0; background: var(--card); overflow: hidden; user-select: none; } body { color: var(--text); font: 500 13.5px/1.35 Inter, "Segoe UI", sans-serif; }
+#m { padding: 8px; max-height: 100vh; overflow: auto; }
+.cab { display: flex; gap: 11px; align-items: center; padding: 8px 10px 12px; } .cab img { width: 32px; height: 32px; border-radius: 8px; } .cab b { display: block; font-size: 14px; } .cab span { color: var(--muted); font-size: 12.5px; } .cab.mau span { color: #ff9aa7; }
+button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 11px; width: 100%; min-height: 36px; padding: 4px 10px; border-radius: 9px; cursor: pointer; } button:hover, button:focus { background: var(--card2); } body.tecla button:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+svg { width: 17px; height: 17px; flex: none; color: var(--muted); } em { margin-left: auto; font-style: normal; color: var(--muted); font-size: 12px; } hr { border: 0; height: 1px; background: var(--line); margin: 6px 4px; }
+.at { background: var(--accent); color: var(--ink); font-weight: 600; margin-bottom: 6px; } .at svg { color: inherit; } .at:hover, .at:focus { background: #ffd27a; } body.tecla .at:focus { outline-color: var(--text); } .at[aria-disabled=true] { background: var(--card2); color: var(--text); cursor: default; }
+.cv { margin-left: auto; width: 32px; height: 18px; border-radius: 9px; background: var(--card3); position: relative; flex: none; } .cv::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; } [aria-checked=true] .cv { background: var(--accent); } [aria-checked=true] .cv::after { left: 16px; background: var(--ink); }
+</style></head>
+<body><div id="m" role="menu" aria-label="Z Deck"></div><script src="../app/base/icons.js"></script><script src="bandeja.js"></script></body></html>

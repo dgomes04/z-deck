@@ -5,7 +5,7 @@ const APOIO = 'livepix.gg/zeeqtae';
 
 // ---------- novidades ----------
 const NOVIDADES = [
-  ['2.3.0', 'Dezembro de 2026', ['Atualizar pelo próprio Z Deck: quando sair uma versão, clique em Atualizar, lá em cima, sem baixar o instalador de novo', 'Aviso no computador quando sai uma versão, para quem deixa o Z Deck sempre aberto', 'Escolha quando procurar versão nova em Configurações, O app: todo dia, toda semana ou só quando você clicar']],
+  ['2.3.0', 'Dezembro de 2026', ['Atualizar pelo próprio Z Deck: quando sair uma versão, clique em Atualizar, lá em cima, sem baixar o instalador de novo', 'Aviso no computador quando sai uma versão, para quem deixa o Z Deck sempre aberto', 'Escolha quando procurar versão nova em Configurações, O app: todo dia, toda semana ou só quando você clicar', 'Menu novo no ícone perto do relógio: situação das contas, atalhos, atualização e pausa dos avisos por 1 hora']],
   ['2.2.0', 'Dezembro de 2026', ['O Z Deck segue as novas regras do PokeIdle sobre automação: a troca de hunt e os resgates da Twitch e da Kick continuam', 'Saíram as compras na loja, os ovos e a extensão de compras do Mercado, com tudo o que elas tinham guardado no PC', 'Simulador de PvP sem perguntar nada ao jogo: usa as suas partidas gravadas, e dá para colar a ficha do adversário e guardar o seu time', 'O menu da conta voltou a funcionar com o mouse: Tirar do hub, Fechar conta e Tornar principal', 'O Precificador só consulta o Mercado quando você clica', 'Guias no menu: abre os guias da comunidade no navegador', 'Botão Apoiar, para quem quiser ajudar o projeto', 'Conferir os bônus não abre mais janelas dentro do jogo']],
   ['2.1.1', 'Dezembro de 2026', ['O Precificador avalia qualquer Pokémon, não só os seus: use Colar ficha', 'Fichas coladas de Pokémon de Outland são lidas como a espécie certa']],
   ['2.1.0', 'Dezembro de 2026', ['Precificador novo: mostra sozinho por quanto anunciar cada Pokémon', 'O resgate automático usa o preço de cada canal e renova o XP mais cedo', 'Atividade mais limpa: esperar por pontos ocupa uma linha só, e dá para limpar a lista', 'Contas no modo leve não são mais levadas para a hunt errada', 'O medidor de memória abre a lista do que está gastando', 'Lista de lives mais simples', 'A janela abre onde você deixou']],
@@ -22,7 +22,7 @@ let atl = { etapa: 'parado', pode: false }, atlDepois = 0, atlSaindo = false; //
 const adiada = () => Date.now() < atlDepois;
 // quem deixa o app sempre aberto, ou escondido perto do relógio, fica sabendo por um aviso do Windows: um só por versão
 function avisarVersao() {
-  if (!temNova() || cfg.settings.versaoAvisada === versao.versao) return;
+  if (!temNova() || cfg.settings.versaoAvisada === versao.versao || avisosPausados()) return; // com os avisos pausados, fica para depois
   cfg.settings.versaoAvisada = versao.versao; save();
   avisar('versao', `Saiu o Z Deck ${curta(versao.versao)}`, 'Abra o Z Deck e clique em Atualizar, lá em cima. Leva um minuto.', { everyMin: 0 });
 }
@@ -95,6 +95,23 @@ function pintarAtualizar() {
   const html = atlCartao(); // no progresso o cartão é o mesmo: só a barra anda, e o foco fica onde está
   if (q.dataset.h !== html) { const foco = q.contains(document.activeElement); q.dataset.h = html; q.innerHTML = html; q.hidden = !html; $('novOk').hidden = !!html || !versao.versao; if (foco) (q.querySelector('button') || b).focus(); }
   if (atl.etapa === 'baixando') { $('atlP').textContent = `${atl.total ? `${atl.feito} de ${atl.total} MB. ` : ''}Pode continuar usando o Z Deck.`; const p = q.querySelector('.atlB'); p.setAttribute('aria-valuenow', atl.pct || 0); p.firstChild.style.width = `${atl.pct || 0}%`; }
+}
+// ---------- menu perto do relógio ----------
+function bandejaDados() {
+  const accs = cfg.settings.pokeAccounts, abertas = accs.filter(a => !a.fechada), n = (x, um, varios) => `${x} ${x === 1 ? um : varios}`;
+  const mal = abertas.filter(a => tileInfo[a.id] && problema(tileInfo[a.id])).length, bem = abertas.filter(contaBoa).length, lives = PLATFORMS.flatMap(p => slots[p]).filter(s => s.channel).length, l = lives ? `, ${n(lives, 'live', 'lives')}` : '';
+  const estado = mal ? n(mal, 'conta precisa de você', 'contas precisam de você') : !abertas.length ? `Contas fechadas${l}` : bem ? n(bem, 'conta jogando', 'contas jogando') + l : `Conectando as contas${l}`;
+  const v = curta(atl.versao || versao.versao), atualizar = atl.etapa === 'baixando' ? { nome: `Baixando a ${v}: ${atl.pct || 0}%`, parado: true } : atl.etapa === 'pronta' ? { nome: `Reiniciar e instalar a ${v}` } : temNova() ? { nome: `Atualizar para a ${v}` } : null;
+  const p = avisosPausados();
+  return { estado, alerta: !!mal, atualizar, pausa: p ? new Date(p).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '' };
+}
+function bandejaFaz(o) {
+  if (['contas', 'lives', 'relatorio'].includes(o)) mostrarTela(o);
+  if (o !== 'atualizar') return true;
+  if (atl.etapa === 'pronta') atlClique('reiniciar');
+  else if (!atl.pode) window.api.abrirSite('baixar');
+  else { abrirNovidades(true); atlClique('baixar'); } // a pessoa vê o andamento
+  return true;
 }
 async function atlClique(o) {
   if (o === 'baixar') atl = await window.api.atualizarBaixar();
@@ -233,7 +250,7 @@ function boasVindas() {
   ligarProcura(); pontoNovo();
   // o que já se sabia continua valendo ao reabrir; daí em diante, olha a cada 10 min se está na hora de procurar
   window.api.metrics().then((m) => { if (!versao.versao) versao = { atual: m.versao, versao: cfg.settings.versaoVista || null }; pintarAtualizar(); }).catch(() => {});
-  const hora = () => { if (procuraDevida()) procurar(); };
+  const hora = () => { if (procuraDevida()) procurar(); else avisarVersao(); };
   setTimeout(hora, 10e3); setInterval(hora, 10 * 60e3);
   if (cfg.settings.novo) boasVindas();
 })();

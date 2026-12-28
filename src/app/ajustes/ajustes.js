@@ -202,12 +202,15 @@ function juntarAvisos(fila) {
 async function soltarAvisos() {
   avisoTimer = null;
   const lista = juntarAvisos(avisoFila); avisoFila = [];
-  for (const x of lista) if (avisoLigado(x.tipo, 'pc')) avisoPC(x.tit, x.msg);
+  for (const x of lista) if (avisoLigado(x.tipo, 'pc') && !avisosPausados()) avisoPC(x.tit, x.msg);
   const d = lista.filter(x => avisoLigado(x.tipo, 'dc'));
   if (!d.length || !dc.pronto) return;
   const r = await window.api.discordEnviar(d.map(({ tipo, tit, msg, cor }) => ({ tit, msg, cor, urgente: ['conta', 'login', 'parada'].includes(tipo) }))).catch(() => ({ ok: false, msg: 'erro no app' }));
   if (!r.ok && Date.now() - dcErro > 3600e3) { dcErro = Date.now(); blog(`Discord: não consegui mandar os avisos (${r.msg}).`, 'err', 'sistema'); }
 }
+// pausa de uma hora, pelo menu perto do relógio: só no computador. O Discord e a tela Atividade continuam
+const PAUSA = 3600e3, avisosPausados = () => { const f = Number(cfg.settings.pausaAvisos) || 0, r = f - Date.now(); return r > 0 && r <= PAUSA ? f : 0; };
+function pausarAvisos() { cfg.settings.pausaAvisos = avisosPausados() ? 0 : Date.now() + PAUSA; save(); return true; }
 function avisoPC(tit, msg) { try { new Notification(tit, { body: msg, silent: cfg.settings.avisoSom === false }); } catch { /* sem permissão de aviso */ } }
 
 // login da Twitch ou da Kick que caiu: só depois de duas leituras seguidas sem conta, pra não avisar à toa
