@@ -337,9 +337,9 @@ async function naTela(js) {
 
 // ---------- novidades e apoio ----------
 // Pergunta ao GitHub qual é a versão publicada mais nova. Não manda nada sobre você nem baixa nada sozinho (quem baixa é atualizar.js, com um clique).
-let ultima = null;
+// Quando perguntar (todo dia, toda semana, só no clique) quem decide é a tela, em topo.js. versao: null = não deu para saber
 ipcMain.handle('versao:nova', async () => {
-  if (ultima && Date.now() - ultima.em < 50 * 60e3) return ultima;
+  const atual = app.getVersion();
   try {
     // instalado, pergunta no mesmo lugar de onde baixa: o botão só aparece com os arquivos já no ar. Se não der, ou pelo código, pergunta ao site
     let versao = app.isPackaged ? await atualizar().procurar().catch(() => null) : null;
@@ -347,9 +347,8 @@ ipcMain.handle('versao:nova', async () => {
       const r = await net.fetch('https://api.github.com/repos/dgomes04/z-deck/releases/latest', { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15e3) });
       versao = r.ok ? String((await r.json()).tag_name || '').replace(/^v/, '') : '';
     }
-    ultima = { em: Date.now(), atual: app.getVersion(), versao: /^\d+(\.\d+){1,3}$/.test(versao) ? versao : null };
-  } catch { return { atual: app.getVersion(), versao: null }; }
-  return ultima;
+    return { atual, versao: /^\d+(\.\d+){1,3}$/.test(versao) ? versao : null };
+  } catch { return { atual, versao: null }; }
 });
 // ---------- atualizar pelo app ----------
 let atualizador = null;

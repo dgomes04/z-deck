@@ -5,7 +5,7 @@ const APOIO = 'livepix.gg/zeeqtae';
 
 // ---------- novidades ----------
 const NOVIDADES = [
-  ['2.3.0', 'Dezembro de 2026', ['Atualizar pelo próprio Z Deck: quando sair uma versão, clique em Atualizar, lá em cima, sem baixar o instalador de novo', 'Aviso no computador quando sai uma versão, para quem deixa o Z Deck sempre aberto']],
+  ['2.3.0', 'Dezembro de 2026', ['Atualizar pelo próprio Z Deck: quando sair uma versão, clique em Atualizar, lá em cima, sem baixar o instalador de novo', 'Aviso no computador quando sai uma versão, para quem deixa o Z Deck sempre aberto', 'Escolha quando procurar versão nova em Configurações, O app: todo dia, toda semana ou só quando você clicar']],
   ['2.2.0', 'Dezembro de 2026', ['O Z Deck segue as novas regras do PokeIdle sobre automação: a troca de hunt e os resgates da Twitch e da Kick continuam', 'Saíram as compras na loja, os ovos e a extensão de compras do Mercado, com tudo o que elas tinham guardado no PC', 'Simulador de PvP sem perguntar nada ao jogo: usa as suas partidas gravadas, e dá para colar a ficha do adversário e guardar o seu time', 'O menu da conta voltou a funcionar com o mouse: Tirar do hub, Fechar conta e Tornar principal', 'O Precificador só consulta o Mercado quando você clica', 'Guias no menu: abre os guias da comunidade no navegador', 'Botão Apoiar, para quem quiser ajudar o projeto', 'Conferir os bônus não abre mais janelas dentro do jogo']],
   ['2.1.1', 'Dezembro de 2026', ['O Precificador avalia qualquer Pokémon, não só os seus: use Colar ficha', 'Fichas coladas de Pokémon de Outland são lidas como a espécie certa']],
   ['2.1.0', 'Dezembro de 2026', ['Precificador novo: mostra sozinho por quanto anunciar cada Pokémon', 'O resgate automático usa o preço de cada canal e renova o XP mais cedo', 'Atividade mais limpa: esperar por pontos ocupa uma linha só, e dá para limpar a lista', 'Contas no modo leve não são mais levadas para a hunt errada', 'O medidor de memória abre a lista do que está gastando', 'Lista de lives mais simples', 'A janela abre onde você deixou']],
@@ -39,7 +39,53 @@ function atlCartao() {
   if (atl.etapa === 'erro') return c(`Não deu para baixar a versão ${v}`, `${escHub(atl.motivo)} Você continua na ${escHub(curta(versao.atual))}.`, `<button class="bt a" data-atl="baixar">Tentar de novo</button>${site}`);
   return c(`Versão ${v} disponível`, `Você está na ${escHub(curta(versao.atual))}. As contas e as configurações continuam como estão.`, (atl.pode ? '<button class="bt a" data-atl="baixar">Atualizar</button>' : site.replace('"bt"', '"bt a"')) + '<button class="bt" data-site="novidades">Ver o que mudou</button>');
 }
+// ---------- quando procurar versão nova (Configurações, O app) ----------
+const PROCURA = { dia: 864e5, semana: 7 * 864e5, nunca: Infinity }, PROCURA_ERRO = 3600e3; // se não der, tenta de novo em uma hora
+const procuraTipo = () => Object.hasOwn(PROCURA, cfg.settings.procurar) ? cfg.settings.procurar : 'dia';
+let procurando = null, procuraFalha = 0, procuraFalhou = false; // procuraFalhou: o último clique não deu certo
+function procuraDevida(agora = Date.now()) {
+  const p = PROCURA[procuraTipo()], em = Number(cfg.settings.versaoEm) || 0;
+  if (p === Infinity || (procuraFalha <= agora && agora - procuraFalha < PROCURA_ERRO)) return false;
+  return em > agora || agora - em >= p; // em no futuro: o relógio do PC foi corrigido
+}
+function procurar(clique = false) {
+  if (clique) procuraFalhou = false;
+  procurando ||= (async () => {
+    const r = await window.api.versaoNova().catch(() => null);
+    if (r?.versao) { versao = r; procuraFalha = 0; procuraFalhou = false; cfg.settings.versaoEm = Date.now(); cfg.settings.versaoVista = r.versao; save(); return true; }
+    procuraFalha = Date.now(); return false;
+  })();
+  const esta = procurando; pintarProcura();
+  return esta.then((ok) => {
+    if (procurando === esta) procurando = null;
+    if (clique && !ok) procuraFalhou = true;
+    if (clique && ok && temNova()) { cfg.settings.versaoAvisada = versao.versao; save(); } // a resposta já está na tela
+    pintarAtualizar(); avisarVersao(); return ok;
+  });
+}
+const procuraQuando = (t) => { const d = new Date(t), h = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), dia = (x) => new Date(x).toDateString(); return `${dia(t) === dia(Date.now()) ? 'hoje' : dia(t) === dia(Date.now() - 864e5) ? 'ontem' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${h}`; };
+function pintarProcura() {
+  if (!$('prSeg')) return;
+  const tipo = procuraTipo(), v = curta(atl.versao || versao.versao), em = Number(cfg.settings.versaoEm) || 0;
+  $('prSeg').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.p === tipo); b.setAttribute('aria-pressed', b.dataset.p === tipo); });
+  $('prTxt').textContent = tipo === 'nunca' ? 'O Z Deck só procura quando você clicar em Procurar agora.' : 'Quando sair uma, o botão Atualizar aparece no alto. Nada é baixado sem você clicar.';
+  const [txt, bt, faz, destaque] = atl.etapa === 'baixando' ? [`Baixando a versão ${v}.`, 'Cancelar', 'cancelar']
+    : atl.etapa === 'pronta' ? [`A versão ${v} está pronta para instalar.`, 'Reiniciar agora', 'reiniciar', true]
+    : procurando ? ['Procurando…', 'Procurar agora', 'procurar']
+    : procuraFalhou ? ['Não deu para procurar. Confira a internet e tente de novo.', 'Procurar agora', 'procurar']
+    : temNova() && atl.etapa === 'erro' ? [`Não deu para baixar a versão ${v}. ${atl.motivo}`, 'Tentar de novo', 'baixar', true]
+    : temNova() ? [`Saiu a versão ${v}. Você está na ${curta(versao.atual)}.`, atl.pode ? 'Atualizar' : 'Baixar pelo site', atl.pode ? 'baixar' : 'site', true]
+    : em ? [`Você está na mais nova. Última procura: ${procuraQuando(em)}.`, 'Procurar agora', 'procurar'] : ['Ainda não procurou.', 'Procurar agora', 'procurar'];
+  if ($('prRes').textContent !== txt) $('prRes').textContent = txt;
+  const b = $('prBt'), html = (faz === 'procurar' ? ic('refresh') : '') + bt; b.dataset.faz = faz; b.classList.toggle('a', !!destaque); b.setAttribute('aria-disabled', !!procurando || atlSaindo);
+  if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
+}
+function ligarProcura() {
+  $('prSeg').onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; cfg.settings.procurar = b.dataset.p; save(); pintarProcura(); if (procuraDevida()) procurar(); };
+  $('prBt').onclick = () => { const f = $('prBt').dataset.faz; if (procurando || atlSaindo) return; if (f === 'procurar') procurar(true); else if (f === 'site') window.api.abrirSite('baixar'); else atlClique(f); };
+}
 function pintarAtualizar() {
+  pintarProcura();
   const b = $('bnov'), nome = atl.etapa === 'baixando' ? `Baixando ${atl.pct || 0}%` : atl.etapa === 'pronta' ? (adiada() ? '' : 'Reiniciar') : temNova() ? 'Atualizar' : '';
   b.classList.toggle('sai', !!nome); b.classList.toggle('desce', atl.etapa === 'baixando');
   const icone = nome ? 'baixar' : 'sparkles'; if (b.dataset.ic !== icone) { b.dataset.ic = icone; b.querySelector('svg')?.remove(); b.insertAdjacentHTML('afterbegin', ic(icone)); }
@@ -184,7 +230,10 @@ function boasVindas() {
   document.addEventListener('click', () => { if (!$('nov').hidden) abrirNovidades(false); });
   $('bapo').onclick = abrirApoio; $('guias').onclick = abrirGuias;
   $('ferrAbas').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) abrirFerramenta(b.dataset.f); };
-  const ver = async () => { versao = await window.api.versaoNova().catch(() => versao); pintarAtualizar(); avisarVersao(); };
-  pontoNovo(); setTimeout(ver, 10e3); setInterval(ver, 3600e3); // de hora em hora, com o app aberto
+  ligarProcura(); pontoNovo();
+  // o que já se sabia continua valendo ao reabrir; daí em diante, olha a cada 10 min se está na hora de procurar
+  window.api.metrics().then((m) => { if (!versao.versao) versao = { atual: m.versao, versao: cfg.settings.versaoVista || null }; pintarAtualizar(); }).catch(() => {});
+  const hora = () => { if (procuraDevida()) procurar(); };
+  setTimeout(hora, 10e3); setInterval(hora, 10 * 60e3);
   if (cfg.settings.novo) boasVindas();
 })();

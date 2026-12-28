@@ -73,7 +73,8 @@ const SECOES = {
     '</div><p class="mu sm mt" style="max-width:75ch">O login fica na sessão de cada site. O Z Deck não guarda senhas. Twitch e Kick avisam que farmar pontos com várias contas pode dar ban por IP.</p>'],
   app: ['O app', '<div class="tls">' + ajCarta('ajAnima', 'sparkles', 'Animações', 'Desligue se o computador for mais fraco.') + ajCarta('ajInicio', 'external', 'Iniciar com o Windows', 'Abre minimizado, perto do relógio.') + ajCarta('mutePc', 'volOff', 'Lives mudas', 'Continuam contando pontos. O som de cada jogo fica na barra da conta.') +
     ajFixa('memory', 'Memória por página', 'Quanto cada conta e cada live gasta.', '<button class="bt baixo" id="showMem">Ver detalhes</button>') + ajFixa('info', 'Versão', '<span id="ajVersao"></span>Projeto da comunidade, sem ligação com o PokeIdle.', '<button class="bt baixo" id="ajNovidades">Ver novidades</button>') +
-    ajFixa('star', 'Créditos e licenças', 'De onde vêm os dados, os desenhos e a fonte do app.', '<button class="bt baixo" id="ajLicencas">Ver licenças</button>') + '</div>'],
+    ajFixa('star', 'Créditos e licenças', 'De onde vêm os dados, os desenhos e a fonte do app.', '<button class="bt baixo" id="ajLicencas">Ver licenças</button>') + `</div>
+    <div class="cx mt" data-op="Procurar versão nova, atualizar"><div class="op pr1"><div><b>Procurar versão nova</b><p class="mu sm" id="prTxt"></p></div><div class="seg" id="prSeg" role="group" aria-label="Quando procurar versão nova"><button data-p="dia">Todo dia</button><button data-p="semana">Toda semana</button><button data-p="nunca">Nunca</button></div></div><div class="op pr2"><div class="sm" id="prRes" role="status"></div><button class="bt" id="prBt"></button></div></div>`],
 };
 $('cc').innerHTML = `<div data-pag="mesa" class="mc"><section class="cx c7"><div class="fx"><h2 class="gr">Peso no computador</h2><button class="bt" data-sec="peso">Ajuste fino</button></div>${pesosHtml()}</section>
   <button class="abre c5" data-sec="avisos"><h2>Avisos</h2><span class="pil2">${['shiny', 'conta', 'drop'].map((k, i) => `<span style="--k:${i}">${ic(AVISO_DE[k][0])}${AVISO_DE[k][1]}</span>`).join('')}</span><span class="mu" id="mesaAvisos"></span></button>
@@ -116,7 +117,7 @@ function pintarAjustes() {
   $('avisoSom').checked = s.avisoSom !== false; $('ajAnima').checked = s.animacoes !== false; $('ajBau').checked = !!s.autoBonus;
   $('avNota').hidden = !!dc.pronto; $('mesaAvisos').textContent = `${n(1)} no computador, ${n(2)} no Discord`;
   $('mesaDc').textContent = dc.pronto ? 'Conectado' : 'Conecte com um clique, sem token'; $('mesaDcI').className = 'tli' + (dc.pronto ? ' vale' : ''); $('mesaDcI').innerHTML = ic(dc.pronto ? 'check' : 'chat');
-  pintarPeso(); pintarFaixas(); pintarAuto();
+  pintarPeso(); pintarFaixas(); pintarAuto(); if (typeof pintarProcura === 'function') pintarProcura();
 }
 function mostrarSecao(sec) {
   ajSec = SECOES[sec] ? sec : null; $('cfb').value = '';
