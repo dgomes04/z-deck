@@ -1,4 +1,4 @@
-# Plano de testes: menu perto do relógio
+# Plano de testes: menu e ícone perto do relógio
 
 O botão direito no ícone abre um menu com a situação das contas, atalhos e a pausa dos avisos. Regra: **sempre dá para sair do app por ele**, mesmo com o app travado.
 
@@ -18,3 +18,17 @@ O botão direito no ícone abre um menu com a situação das contas, atalhos e a
 | 12 | Menu com todos os itens; canto da janela | Nada cortado; o canto tem a cor do menu | automático (telas) |
 | 13 | Botão direito e esquerdo no ícone de verdade, inclusive nos ícones ocultos | Menu e janela | app real |
 | 14 | Iniciar com o Windows e Sair | Igual ao menu antigo | app real |
+
+## Ponto vermelho no ícone
+
+Acende quando uma conta fica 1 minuto seguido deslogada, aberta em outro lugar, pedindo verificação ou com a farm parada.
+
+| # | Caso | Esperado | Onde |
+| --- | --- | --- | --- |
+| 15 | Queda rápida ou problema que vai e volta | Não acende antes de 1 minuto seguido | automático (telas) |
+| 16 | Problema resolvido, conta fechada ou tirada do hub | Apaga | automático (telas) |
+| 17 | Conta recarregando, ainda sem leitura | Fica como estava, sem piscar | automático (telas) |
+| 18 | PC volta da suspensão ou muda de hora | O tempo parado não conta | conta voltas, não horas |
+| 19 | Várias contas e nomes compridos | O texto ao passar o mouse não é cortado no meio | automático (telas) |
+| 20 | Telas em 100% a 400% | Ponto nítido, vão transparente em volta | automático |
+| 21 | Barra clara e escura, troca de escala com o app aberto | O ponto aparece nas duas e continua nítido | app real |

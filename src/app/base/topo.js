@@ -5,7 +5,7 @@ const APOIO = 'livepix.gg/zeeqtae';
 
 // ---------- novidades ----------
 const NOVIDADES = [
-  ['2.3.0', 'Dezembro de 2026', ['Atualizar pelo próprio Z Deck: quando sair uma versão, clique em Atualizar, lá em cima, sem baixar o instalador de novo', 'Aviso no computador quando sai uma versão, para quem deixa o Z Deck sempre aberto', 'Escolha quando procurar versão nova em Configurações, O app: todo dia, toda semana ou só quando você clicar', 'Menu novo no ícone perto do relógio: situação das contas, atalhos, atualização e pausa dos avisos por 1 hora']],
+  ['2.3.0', 'Dezembro de 2026', ['Atualizar pelo próprio Z Deck: quando sair uma versão, clique em Atualizar, lá em cima, sem baixar o instalador de novo', 'Aviso no computador quando sai uma versão, para quem deixa o Z Deck sempre aberto', 'Escolha quando procurar versão nova em Configurações, O app: todo dia, toda semana ou só quando você clicar', 'Menu novo no ícone perto do relógio: situação das contas, atalhos, atualização e pausa dos avisos por 1 hora', 'O ícone perto do relógio ganha um ponto vermelho quando uma conta precisa de você']],
   ['2.2.0', 'Dezembro de 2026', ['O Z Deck segue as novas regras do PokeIdle sobre automação: a troca de hunt e os resgates da Twitch e da Kick continuam', 'Saíram as compras na loja, os ovos e a extensão de compras do Mercado, com tudo o que elas tinham guardado no PC', 'Simulador de PvP sem perguntar nada ao jogo: usa as suas partidas gravadas, e dá para colar a ficha do adversário e guardar o seu time', 'O menu da conta voltou a funcionar com o mouse: Tirar do hub, Fechar conta e Tornar principal', 'O Precificador só consulta o Mercado quando você clica', 'Guias no menu: abre os guias da comunidade no navegador', 'Botão Apoiar, para quem quiser ajudar o projeto', 'Conferir os bônus não abre mais janelas dentro do jogo']],
   ['2.1.1', 'Dezembro de 2026', ['O Precificador avalia qualquer Pokémon, não só os seus: use Colar ficha', 'Fichas coladas de Pokémon de Outland são lidas como a espécie certa']],
   ['2.1.0', 'Dezembro de 2026', ['Precificador novo: mostra sozinho por quanto anunciar cada Pokémon', 'O resgate automático usa o preço de cada canal e renova o XP mais cedo', 'Atividade mais limpa: esperar por pontos ocupa uma linha só, e dá para limpar a lista', 'Contas no modo leve não são mais levadas para a hunt errada', 'O medidor de memória abre a lista do que está gastando', 'Lista de lives mais simples', 'A janela abre onde você deixou']],
@@ -105,6 +105,20 @@ function bandejaDados() {
   const p = avisosPausados();
   return { estado, alerta: !!mal, atualizar, pausa: p ? new Date(p).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '' };
 }
+// ponto vermelho no ícone: só depois de 1 minuto seguido de problema, para não piscar em queda rápida.
+// Conta voltas, e não horas: o PC acordar ou mudar de hora não acende o ponto à toa. Conta ainda sem leitura (recarregando) fica como estava.
+const ALERTA_VOLTAS = 12, malHa = {};
+let alertaDito = null;
+function alertaIcone() {
+  const accs = cfg.settings.pokeAccounts.filter(a => !a.fechada), ids = new Set(accs.map(a => a.id));
+  for (const id of Object.keys(malHa)) if (!ids.has(id)) delete malHa[id];
+  for (const a of accs) { const i = tileInfo[a.id]; if (!i) continue; if (problema(i)) malHa[a.id] = { n: (malHa[a.id]?.n || 0) + 1, i }; else delete malHa[a.id]; }
+  const l = accs.filter(a => malHa[a.id]?.n >= ALERTA_VOLTAS).map(a => { const { i } = malHa[a.id]; return `${a.name.slice(0, 24)} ${i.login ? 'deslogada' : i.outra ? 'aberta em outro lugar' : i.desafio ? 'pede verificação' : 'com a farm parada'}`; });
+  if (l.length < 2) return l.length ? `Z Deck: ${l[0]}` : '';
+  // o Windows corta em 127 letras: entram as contas que couberem inteiras
+  return l.reduce((t, x) => (t + '\n' + x).length <= 120 ? t + '\n' + x : t, `Z Deck: ${l.length} contas precisam de você`);
+}
+function vigiarIcone() { const t = alertaIcone(); if (t !== alertaDito) { alertaDito = t; window.api.iconeAlerta(t); } }
 function bandejaFaz(o) {
   if (['contas', 'lives', 'relatorio'].includes(o)) mostrarTela(o);
   if (o !== 'atualizar') return true;
@@ -251,6 +265,6 @@ function boasVindas() {
   // o que já se sabia continua valendo ao reabrir; daí em diante, olha a cada 10 min se está na hora de procurar
   window.api.metrics().then((m) => { if (!versao.versao) versao = { atual: m.versao, versao: cfg.settings.versaoVista || null }; pintarAtualizar(); }).catch(() => {});
   const hora = () => { if (procuraDevida()) procurar(); else avisarVersao(); };
-  setTimeout(hora, 10e3); setInterval(hora, 10 * 60e3);
+  setTimeout(hora, 10e3); setInterval(hora, 10 * 60e3); setInterval(vigiarIcone, 5e3);
   if (cfg.settings.novo) boasVindas();
 })();

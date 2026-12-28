@@ -8,6 +8,20 @@ function lugar(p, { width, height }, area) {
   const x = p.x - width >= area.x ? p.x - width : p.x, y = p.y - height - FOLGA >= area.y ? p.y - height - FOLGA : p.y + FOLGA;
   return { x: prende(x, area.x, area.x + area.width - width), y: prende(y, area.y, area.y + area.height - height), width, height };
 }
+// ponto vermelho no canto de cima, com um vão transparente em volta para aparecer na barra clara e na escura. b: pontos BGRA já multiplicados pela transparência
+function comPonto(b, n) {
+  const o = Buffer.from(b), r = n * .25, cx = n - r, cy = r, cobre = (d, raio) => Math.max(0, Math.min(1, raio - d + .5));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const d = Math.hypot(x + .5 - cx, y + .5 - cy), dentro = cobre(d, r), fica = 1 - cobre(d, r + n * .07), i = (y * n + x) * 4;
+    [97, 77, 255, 255].forEach((cor, k) => { o[i + k] = Math.min(255, Math.round(b[i + k] * fica + cor * dentro)); });
+  }
+  return o;
+}
+// o desenho sai no tamanho exato da tela (16 pontos em 100%, 24 em 150%): esticado pelo Windows, ficaria borrado
+function icone(origem, escala, alerta) {
+  const { nativeImage } = require('electron'), n = Math.max(16, Math.min(64, Math.round(16 * (escala || 1)))), img = origem.resize({ width: n, height: n, quality: 'best' });
+  return alerta ? nativeImage.createFromBitmap(comPonto(img.toBitmap(), n), { width: n, height: n }) : img;
+}
 // dados(): o que mostrar; faz(item): o que cada item faz; reserva(): abre o menu comum
 function criar({ dados, faz, reserva, espera = 1500 }) {
   const { BrowserWindow, ipcMain, screen } = require('electron'), SRC = path.join(__dirname, '..');
@@ -38,4 +52,4 @@ function criar({ dados, faz, reserva, espera = 1500 }) {
   ipcMain.handle('bandeja:faz', async (e, item) => { if (!meu(e)) return null; const chave = item === 'pausar' || item === 'inicio'; if (!chave) fechar(); await faz(String(item)); return chave ? dados() : null; });
   return { abrir, fechar, aberto: () => !!w && !w.isDestroyed() && w.isVisible(), janela: () => w };
 }
-module.exports = { criar, lugar, LARGURA };
+module.exports = { criar, lugar, comPonto, icone, LARGURA };

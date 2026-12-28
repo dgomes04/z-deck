@@ -1,4 +1,4 @@
-// Testes de usabilidade (docs/testes/usabilidade.md). Rodar: npm run test:telas (só alguns: SO="parte do nome")
+// Testes de usabilidade (docs/testes/usabilidade.md). Rodar: npm run test:telas (só alguns: SO="parte do nome", que pula a primeira abertura do app, a não ser com PRIMEIRA=1)
 // Abre duas cópias do app com pastas de dados temporárias: não usa as suas contas nem mexe nos seus dados.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), net = require('net');
 const RAIZ = path.join(__dirname, '..'), dorme = (ms) => new Promise((r) => setTimeout(r, ms)), abertos = [];
@@ -189,6 +189,16 @@ async function diaADia() {
     await a.js("history.replaceState(0, '', location.pathname + '?test=1'); 1"); const b = await abrir(dados), r = await b.js("cfg.settings.pokeAccounts.map(x => x.id).join()"); await b.fechar(); certo(r === 'poke-3,poke', 'ao reabrir voltou: ' + r);
   });
   for (const f of ['simulador', 'poder', 'precificador', 'comparar']) await t(`ferramenta ${f}: abre, explica o que falta e cabe na janela`, async () => { await a.js(`abrirFerramenta('${f}'); 1`); await dorme(1800); const l = []; for (const [w, h] of [[1440, 800], [760, 560]]) { await a.js(`window.resizeTo(${w}, ${h}); 1`); await dorme(500); certo(await a.js("ferrWv.executeJavaScript('document.body.innerText.trim().length > 30')"), 'página vazia'); const r = await a.js(`ferrWv.executeJavaScript(${JSON.stringify(`(${audita})()`)})`); l.push(...(typeof r === 'string' ? [r] : Object.entries(r).flatMap(([k, v]) => v.map((x) => `${w}: ${k}: ${x}`)))); } certo(!l.length, l.join('\n        ')); });
+  await t('Ponto no ícone: só depois de 1 minuto, some ao resolver, e o texto cabe', async () => {
+    const r = await a.js(`(() => { const s = cfg.settings, g = { ac: s.pokeAccounts, ti: { ...tileInfo } }, mal = { ...malHa }, out = {}, volta = (n) => { let t; for (let i = 0; i < n; i++) t = alertaIcone(); return t; };
+      try { for (const k in malHa) delete malHa[k]; s.pokeAccounts = ['Cocoti', 'Zeeq', 'W'.repeat(60), 'Y'.repeat(60)].map((name, i) => ({ id: 'z' + i, name })); const [c, z, w, y] = s.pokeAccounts; for (const x of s.pokeAccounts) tileInfo[x.id] = { hunt: 'x' };
+      out.bem = volta(20); tileInfo.z0 = { login: true }; out.cedo = volta(11); out.acende = volta(1); delete tileInfo.z0; out.recarregando = volta(3); tileInfo.z0 = { reconn: true }; out.resolveu = volta(1); tileInfo.z0 = { login: true }; volta(6); tileInfo.z0 = {}; volta(1); tileInfo.z0 = { login: true }; out.vaivem = volta(11);
+      out.motivos = [{ outra: true }, { desafio: true }, { parada: { motivo: 'x' } }].map(i => { tileInfo.z0 = i; return volta(12); }); tileInfo.z1 = { desafio: true }; out.duas = volta(12); tileInfo.z2 = { login: true }; tileInfo.z3 = { login: true }; const q = volta(12); out.cabe = q.length <= 120 && q.startsWith('Z Deck: 4 contas'); for (const x of [z, w, y]) x.fechada = true; out.fechada = volta(1); s.pokeAccounts = []; out.tirada = volta(1); }
+      finally { s.pokeAccounts = g.ac; for (const k of Object.keys(tileInfo)) if (!(k in g.ti)) delete tileInfo[k]; for (const k in malHa) delete malHa[k]; Object.assign(malHa, mal); } return out; })()`);
+    const d = 'Z Deck: Cocoti deslogada'; certo(JSON.stringify(r) === JSON.stringify({ bem: '', cedo: '', acende: d, recarregando: d, resolveu: '', vaivem: '', motivos: ['Z Deck: Cocoti aberta em outro lugar', 'Z Deck: Cocoti pede verificação', 'Z Deck: Cocoti com a farm parada'], duas: 'Z Deck: 2 contas precisam de você\nCocoti com a farm parada\nZeeq pede verificação', cabe: true, fechada: 'Z Deck: Cocoti com a farm parada', tirada: '' }), JSON.stringify(r));
+    const vermelho = () => a.principal("(() => { const i = iconeBandeja.pintar(), n = i.getSize().width, b = i.toBitmap(), k = (Math.floor(n / 4) * n + Math.floor(n * .75)) * 4; return [n >= 16, [...b.subarray(k, k + 4)].join() === '97,77,255,255', iconeBandeja.alerta()]; })()");
+    await a.js("window.api.iconeAlerta('Z Deck: teste'); 1"); await dorme(150); let v = await vermelho(); certo(v[0] && v[1] && v[2] === 'Z Deck: teste', `não acendeu: ${v}`); await a.js("window.api.iconeAlerta(''); 1"); await dorme(150); v = await vermelho(); certo(!v[1] && v[2] === '', `não apagou: ${v}`);
+  });
   await t('Menu perto do relógio: com o app travado, ainda abre um menu', async () => {
     const r = await a.principal(`(async () => { const { ipcMain, BrowserWindow } = require('electron'), M = require('../src/principal/bandeja.js'); for (const c of ['dados', 'faz']) ipcMain.removeHandler('bandeja:' + c); for (const c of ['pronto', 'fechar']) ipcMain.removeAllListeners('bandeja:' + c);
       let reserva = 0; const x = M.criar({ dados: () => new Promise(() => {}), faz: () => {}, reserva: () => { reserva++; }, espera: 700 }); x.abrir({ x: 700, y: 600 }, { fica: true }); await new Promise(r => setTimeout(r, 1300)); return [reserva, !!x.janela()]; })()`); certo(r[0] === 1 && r[1] === false, JSON.stringify(r));
@@ -196,6 +206,6 @@ async function diaADia() {
   await a.fechar();
 }
 (async () => {
-  try { await Promise.all([SO ? null : primeiraVez(), diaADia()]); } catch (e) { ruim++; console.log('FALHOU', e.message); } finally { for (const p of abertos) await fechar(p); }
+  try { await Promise.all([SO && !process.env.PRIMEIRA ? null : primeiraVez(), diaADia()]); } catch (e) { ruim++; console.log('FALHOU', e.message); } finally { for (const p of abertos) await fechar(p); }
   console.log(ruim ? `${ruim} de ${feitos} falharam` : `${feitos} testes passaram`); process.exit(ruim ? 1 : 0);
 })();

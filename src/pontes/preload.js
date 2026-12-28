@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('api', {
   discordEnviar: (avisos) => ipcRenderer.invoke('discord:enviar', avisos),
   discordSair: () => ipcRenderer.invoke('discord:sair'),
   sprites: () => ipcRenderer.invoke('sprites'),
+  iconeAlerta: (txt) => ipcRenderer.send('bandeja:alerta', txt),
   relatorio: () => ipcRenderer.invoke('relatorio:abrir'),
   check: (list) => ipcRenderer.invoke('check', list),
   huntExtInfo: () => ipcRenderer.invoke('hunt:ext-info'),

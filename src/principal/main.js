@@ -580,12 +580,16 @@ function setupTray(win, iconPath) {
     },
     reserva: () => tray?.popUpContextMenu(Menu.buildFromTemplate([{ label: 'Abrir Z Deck', click: show }, { label: 'Iniciar com o Windows', type: 'checkbox', checked: iniciaJunto(), click: inicio }, { type: 'separator' }, { label: 'Sair do Z Deck', click: sair }])),
   });
-  if (TESTING) { global.menuBandeja = menu; return; }
+  const { screen } = require('electron'), { icone } = require('./bandeja.js'), origem = nativeImage.createFromPath(iconPath);
+  let alerta = '';
+  const pintar = () => { const img = icone(origem, screen.getPrimaryDisplay().scaleFactor, !!alerta); if (tray && !tray.isDestroyed()) { tray.setImage(img); tray.setToolTip(alerta || 'Z Deck'); } return img; };
+  // a tela principal diz quando uma conta precisa da pessoa; vazio apaga o ponto
+  ipcMain.on('bandeja:alerta', (e, txt) => { if (win.isDestroyed() || e.sender !== win.webContents) return; const t = String(txt || '').slice(0, 120); if (t !== alerta) { alerta = t; pintar(); } });
+  if (TESTING) { global.menuBandeja = menu; global.iconeBandeja = { pintar, alerta: () => alerta }; return; }
   app.on('second-instance', show);
-  const img = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 });
-  tray = new Tray(img);
+  tray = new Tray(pintar());
+  pintar(); screen.on('display-metrics-changed', pintar);
   reatarInicio();
-  tray.setToolTip('Z Deck');
   tray.on('right-click', () => menu.abrir());
   tray.on('click', () => { menu.fechar(); show(); });
   // fechar a janela = continua rodando na bandeja (as lives e o jogo seguem)
