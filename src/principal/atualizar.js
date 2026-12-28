@@ -42,6 +42,12 @@ function criar({ updater, Token, avisar = () => {}, pode = true, parado = 60e3 }
   }
   return {
     estado: () => estado, baixar,
+    // a versão mais nova que já dá para baixar; só pergunta, não baixa
+    async procurar(espera = 20e3) {
+      if (!pode) return null;
+      if (estado.etapa === 'baixando' || estado.etapa === 'pronta') return estado.versao || null;
+      let t; try { return (await Promise.race([updater.checkForUpdates(), new Promise((_, n) => { t = setTimeout(() => n(erro('ZD_PARADO')), espera); })]))?.updateInfo?.version || null; } finally { clearTimeout(t); }
+    },
     cancelar() { if (estado.etapa === 'baixando') { desistir?.(erro('ZD_CANCELADO')); token?.cancel(); } },
     // o app fecha primeiro, por inteiro, e só então o instalador começa: assim ele nunca encerra à força contas abertas
     reiniciar(sair) { if (estado.etapa !== 'pronta') return false; reiniciar = true; sair(); return true; },

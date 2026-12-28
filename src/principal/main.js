@@ -341,8 +341,12 @@ let ultima = null;
 ipcMain.handle('versao:nova', async () => {
   if (ultima && Date.now() - ultima.em < 3 * 3600e3) return ultima;
   try {
-    const r = await net.fetch('https://api.github.com/repos/dgomes04/z-deck/releases/latest', { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15e3) });
-    const versao = r.ok ? String((await r.json()).tag_name || '').replace(/^v/, '') : '';
+    // instalado, pergunta no mesmo lugar de onde baixa: o botão só aparece com os arquivos já no ar. Se não der, ou pelo código, pergunta ao site
+    let versao = app.isPackaged ? await atualizar().procurar().catch(() => null) : null;
+    if (!versao) {
+      const r = await net.fetch('https://api.github.com/repos/dgomes04/z-deck/releases/latest', { headers: { accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15e3) });
+      versao = r.ok ? String((await r.json()).tag_name || '').replace(/^v/, '') : '';
+    }
     ultima = { em: Date.now(), atual: app.getVersion(), versao: /^\d+(\.\d+){1,3}$/.test(versao) ? versao : null };
   } catch { return { atual: app.getVersion(), versao: null }; }
   return ultima;
