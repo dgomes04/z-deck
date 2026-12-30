@@ -19,4 +19,9 @@ function iniciosAntigos(txt, exeAtual, exeAntes, idAtual) {
     return exe === String(exeAtual).toLowerCase() || (!!exeAntes && path.win32.basename(exe) === exeAntes.toLowerCase());
   }).map((m) => m[1]);
 }
-module.exports = { lerAnterior, pastaDeDados, iniciosAntigos };
+// A entrada atual aponta para outro programa? (o app aberto pelo código já gravou o Electron vazio no lugar do Z Deck)
+function inicioTorto(txt, exeAtual, idAtual) {
+  const m = String(txt).split(/\r?\n/).map((l) => /^\s+(.+?)\s+REG_\w+\s+(.+)$/.exec(l)).find((x) => x && x[1] === idAtual);
+  return !!m && !m[2].toLowerCase().replace(/^"/, '').startsWith(String(exeAtual).toLowerCase());
+}
+module.exports = { lerAnterior, pastaDeDados, iniciosAntigos, inicioTorto };

@@ -27,7 +27,7 @@ Uma carta por conta, com o Pokémon em campo, o XP e o ouro por hora e a sessão
 ### Contas
 - Até 4 contas em **colunas**, **grade** ou **foco**. Fechar uma conta para o farm dela e libera a memória, sem perder o login.
 - **Modo leve**: fecha a página do jogo e mantém só a conexão, com um painel de sessão, custos, mochila e drops.
-- **Troca de hunt** por XP, ouro, shiny, Outland, Top Catch ou um Pokémon específico.
+- Mostra se a **Melhor hunt**, a automação do próprio jogo, está ligada, pausada ou manual em cada conta. Quem liga é você, dentro do jogo.
 - A janela de voto abre sozinha, se você quiser, mas o clique é sempre seu.
 
 ### Lives
@@ -56,7 +56,7 @@ Os avisos só saem com o Z Deck aberto, mesmo minimizado.
 ## Extensão opcional
 
 Em **Configurações, Extensão /hunt**, ou na primeira abertura, um clique adiciona. O Z Deck baixa da loja oficial do Chrome, confere a assinatura e atualiza sozinho. Quem já usa no Brave, Chrome ou Edge não precisa fazer nada.
-- **/hunt for PokeIdle**: necessária para a troca automática de hunt.
+- **/hunt for PokeIdle**: mostra as melhores hunts dentro do jogo, só para consulta. Nada no Z Deck depende dela.
 
 É um projeto de outra pessoa, sem ligação com o Z Deck, e não vem junto com o app.
 
@@ -86,8 +86,8 @@ npm run dist       # gera o instalador em dist/
 ## Avisos
 
 - A Twitch e a Kick podem não gostar de pontos farmados com várias contas no mesmo IP.
-- O PokeIdle permite até 4 contas por pessoa. Os [Termos do jogo](https://pokeidle.io/terms) proíbem automação externa. Em dezembro de 2026, a equipe do jogo avisou no chat que a troca de hunt e os resgates da Twitch e da Kick continuam permitidos, e que RMT, PvP, Torre e tudo o que prejudique outros jogadores não são. As regras podem mudar: confira antes de ligar qualquer automação.
-- O Z Deck não compra, não vende, não anuncia e não luta por você.
+- O PokeIdle permite até 4 contas por pessoa. Os [Termos do jogo](https://pokeidle.io/terms) proíbem automação externa: consultar pode, jogar ou mandar comandos no lugar da pessoa não. Por isso o Z Deck não troca de hunt. O modo leve não é citado pelo nome nos Termos: use por sua conta e risco. As regras podem mudar: confira antes de ligar qualquer automação.
+- O Z Deck não compra, não vende, não anuncia, não luta e não troca de hunt por você.
 
 ## Apoie
 

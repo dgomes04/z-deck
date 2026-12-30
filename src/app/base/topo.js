@@ -5,6 +5,7 @@ const APOIO = 'livepix.gg/zeeqtae';
 
 // ---------- novidades ----------
 const NOVIDADES = [
+  ['2.4.0', 'Dezembro de 2026', ['Quem troca de hunt agora é o próprio jogo, em Automações, Melhor hunt (VIP). As regras novas do PokeIdle não aceitam mais a troca feita por fora, então ela saiu do Z Deck', 'Cada conta mostra se a Melhor hunt está ligada, pausada ou manual, também no modo leve', 'Nível, bolas, bônus e a lista de lives aparecem mesmo sem a extensão /hunt, que agora é só para consulta']],
   ['2.3.0', 'Dezembro de 2026', ['Atualizar pelo próprio Z Deck: quando sair uma versão, clique em Atualizar, lá em cima, sem baixar o instalador de novo', 'Aviso no computador quando sai uma versão, para quem deixa o Z Deck sempre aberto', 'Escolha quando procurar versão nova em Configurações, O app: todo dia, toda semana ou só quando você clicar', 'Menu novo no ícone perto do relógio: situação das contas, atalhos, atualização e pausa dos avisos por 1 hora', 'O ícone perto do relógio ganha um ponto vermelho quando uma conta precisa de você']],
   ['2.2.0', 'Dezembro de 2026', ['O Z Deck segue as novas regras do PokeIdle sobre automação: a troca de hunt e os resgates da Twitch e da Kick continuam', 'Saíram as compras na loja, os ovos e a extensão de compras do Mercado, com tudo o que elas tinham guardado no PC', 'Simulador de PvP sem perguntar nada ao jogo: usa as suas partidas gravadas, e dá para colar a ficha do adversário e guardar o seu time', 'O menu da conta voltou a funcionar com o mouse: Tirar do hub, Fechar conta e Tornar principal', 'O Precificador só consulta o Mercado quando você clica', 'Guias no menu: abre os guias da comunidade no navegador', 'Botão Apoiar, para quem quiser ajudar o projeto', 'Conferir os bônus não abre mais janelas dentro do jogo']],
   ['2.1.1', 'Dezembro de 2026', ['O Precificador avalia qualquer Pokémon, não só os seus: use Colar ficha', 'Fichas coladas de Pokémon de Outland são lidas como a espécie certa']],
@@ -217,14 +218,13 @@ function boasVindas() {
   const PASSOS = [
     () => `<h1>Bem-vindo ao Z Deck</h1><p class="mu" style="margin:8px 0 20px">Suas contas, lives e ferramentas do PokeIdle num lugar só. Comece dando um nome à sua primeira conta.</p><input id="bvNome" type="text" maxlength="24" style="width:100%" value="${escHub(a.name)}" aria-label="Nome da conta"><p class="sm mu" style="margin-top:12px">O login é feito na página do próprio jogo, na tela Contas. O Z Deck não vê nem guarda a sua senha.</p>`,
     () => `<h1>Entre na Twitch e na Kick</h1><p class="mu" style="margin:8px 0 12px">O Z Deck usa sempre as lives oficiais do PokeIdle, então não há canal para cadastrar. Dá para fazer isso depois.</p>${li('twitch')}${li('kick')}<p class="sm mu" style="margin-top:12px">Automatizar pode ir contra as regras desses sites e do jogo. Use por sua conta e risco.</p>`,
-    () => `<h1>Quer adicionar a extensão /hunt?</h1><p class="mu" style="margin:8px 0 12px">O Z Deck baixa da loja oficial do Chrome e coloca nas suas contas. Só faz falta para trocar de hunt sozinho. Dá para fazer isso depois.</p><div id="bvExt">${extPasso()}</div>`,
-    () => `<h1>O que ele pode fazer sozinho?</h1><p class="mu" style="margin:8px 0 12px">Tudo começa desligado. Você muda quando quiser.</p>${op('bvLives', 'Farmar pontos nas lives oficiais', 'Toca as lives em qualidade baixa, sem som.', s.farmar?.twitch || s.farmar?.kick)}${op('bvHunt', 'Trocar de hunt', 'Vai para a hunt com mais XP para o nível da conta.', a.focus && a.focus !== 'off')}${op('bvBonus', 'Resgatar bônus das lives', 'Gasta seus pontos de canal para renovar o XP.', PLATFORMS.some(autoDe))}`,
+    () => `<h1>Quer adicionar a extensão /hunt?</h1><p class="mu" style="margin:8px 0 12px">O Z Deck baixa da loja oficial do Chrome e coloca nas suas contas. É só para consulta: nada depende dela. Dá para fazer isso depois.</p><div id="bvExt">${extPasso()}</div>`,
+    () => `<h1>O que ele pode fazer sozinho?</h1><p class="mu" style="margin:8px 0 12px">Tudo começa desligado. Você muda quando quiser.</p>${op('bvLives', 'Farmar pontos nas lives oficiais', 'Toca as lives em qualidade baixa, sem som.', s.farmar?.twitch || s.farmar?.kick)}${op('bvBonus', 'Resgatar bônus das lives', 'Gasta seus pontos de canal para renovar o XP.', PLATFORMS.some(autoDe))}`,
   ];
   const guarda = () => {
     if (et === 0) { const n = $('bvNome').value.trim(); if (n) { a.name = n; buildPokeHub(); } }
     if (et === 3) {
       const lv = $('bvLives').checked; s.farmar = { twitch: lv, kick: lv }; ajustarVagas();
-      if ($('bvHunt').checked !== !!(a.focus && a.focus !== 'off')) window.mudarHunt(a.id, $('bvHunt').checked ? 'xp' : 'off');
       const b = $('bvBonus').checked; if (PLATFORMS.some(autoDe) !== b) { s.boost.auto = b; s.boost.plat = { twitch: b, kick: b }; if (b) boostCycle(); }
     }
     save();
@@ -239,6 +239,16 @@ function boasVindas() {
     (j.querySelector('input[type=text]') || $('bvA')).focus(); $('bvNome')?.select();
   };
   pinta();
+}
+
+// ---------- a troca de hunt passou para o jogo: aparece uma vez, para quem usava a do Z Deck ----------
+const HUNT_ERA = { xp: ['Escolha XP', 'Estava em Mais XP no Z Deck'], ouro: ['Escolha Coins', 'Estava em Mais ouro'], shiny: ['Escolha a hunt no Mapa', 'Estava em Shiny, que o jogo não faz sozinho'], outland: ['Escolha a hunt no Mapa', 'Estava em Outland, que o jogo não faz sozinho'], topcatch: ['Escolha a hunt no Mapa', 'Estava em Top Catch, que o jogo não faz sozinho'] };
+function avisoHunt() {
+  const s = cfg.settings, l = (Array.isArray(s.huntAviso) ? s.huntAviso : []).map(x => [s.pokeAccounts.find(a => a.id === x.id), HUNT_ERA[x.modo] || ['Escolha a hunt no Mapa', `Estava farmando ${x.alvo || 'um Pokémon'}, que o jogo não faz sozinho`]]).filter(([a]) => a);
+  if (!l.length || s.novo) return;
+  abrirJanela(`<h1>Agora quem troca de hunt é o jogo</h1><p class="mu" style="margin:8px 0 14px">As regras novas do PokeIdle só aceitam a automação do próprio jogo, então o Z Deck parou de trocar. Em cada conta, abra Automações, Melhor hunt. Ela faz parte do VIP.</p><div class="hav">${l.map(([a, [faz, era]]) => `<div class="li"><b class="linha" title="${escHub(a.name)}">${escHub(a.name)}</b><span class="gr">${faz}<span class="mu sm" style="display:block">${escHub(era)}</span></span></div>`).join('')}</div><button class="bt a mt" id="havOk">Entendi</button>`, { nome: 'Agora quem troca de hunt é o jogo', fixa: true });
+  $('havOk').onclick = () => { delete s.huntAviso; save(); fecharJanela(); };
+  $('havOk').focus();
 }
 
 (async function topoInit() {
@@ -266,5 +276,5 @@ function boasVindas() {
   window.api.metrics().then((m) => { if (!versao.versao) versao = { atual: m.versao, versao: cfg.settings.versaoVista || null }; pintarAtualizar(); }).catch(() => {});
   const hora = () => { if (procuraDevida()) procurar(); else avisarVersao(); };
   setTimeout(hora, 10e3); setInterval(hora, 10 * 60e3); setInterval(vigiarIcone, 5e3);
-  if (cfg.settings.novo) boasVindas();
+  if (cfg.settings.novo) boasVindas(); else avisoHunt();
 })();

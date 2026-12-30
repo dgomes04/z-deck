@@ -25,28 +25,30 @@ if (location.hostname === 'pokeidle.io') {
       if (e.so && Object.keys(e.so).some(k => m[k] != null && m[k] !== e.so[k])) return; // é resposta de outro pedido
       E.splice(E.indexOf(e), 1); if (!e.deixa) ev.stopImmediatePropagation(); e.ok(m);
     };
-    // lista de hunts (com os Pokémon de cada uma): vem na mensagem "welcome" do jogo; o farm de um Pokémon usa
+    // hunts, bolas e tabela de tipos: vêm na mensagem "welcome" do jogo (só leitura)
     const guardarHunts = (ev) => {
       if (typeof ev.data !== 'string' || ev.data.length < 2000 || !ev.data.includes('"welcome"') || !ev.data.includes('"hunts"')) return;
-      try {
-        const m = JSON.parse(ev.data);
-        if (m.t === 'welcome' && m.tabelaTipos) window.__plTipos = m.tabelaTipos;
-        if (m.t === 'welcome' && Array.isArray(m.hunts)) window.__plHuntLista = m.hunts.map(h => ({ slug: h.slug, nome: h.nome, nivel: Number(h.nivel) || 0, area: h.area || '', regiao: h.regiao || '',
-          especies: (h.especies || []).map(e => ({ nome: e.nome, pokeId: e.pokeId, pontos: Number(e.pontos) || 1 })) }));
-      } catch {}
-    };
-    // Top Catch: espécies já pegas com bola nesta semana (a mesma lista do filtro do mapa); a hunt "Top Catch" usa
-    const topCatch = (ev) => {
-      const d = ev.data;
-      if (typeof d !== 'string' || !(d.includes('topCatchNova') || (d.includes('"topCatch"') && d.includes('"e":[')))) return;
-      let m; try { m = JSON.parse(d); } catch { return; }
-      if (m.t === 'topCatch') { window.__plTop = { s: String(m.s || ''), n: Number(m.n) || 0, chaves: (m.e || []).map(x => String(x[0])), em: Date.now() }; return; }
-      for (const e of m.t === 'batalha' ? m.ev || [] : [m]) {
-        const T = window.__plTop;
-        if ((e.k || e.t) !== 'topCatchNova' || !T) continue;
-        if (String(e.s || T.s) !== T.s) { T.em = 0; continue; } // virou a semana: a lista é pedida de novo
-        if (e.chave != null && !T.chaves.includes(String(e.chave))) { T.chaves.push(String(e.chave)); T.n = Number(e.n) || T.n; }
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.t !== 'welcome') return;
+      if (m.tabelaTipos) window.__plTipos = m.tabelaTipos;
+      if (Array.isArray(m.hunts)) {
+        window.__plAreas = Object.fromEntries(m.hunts.map(h => [h.slug, h.area]));
+        window.__plHunts = Object.fromEntries(m.hunts.map(h => [h.slug, { nome: h.nome, nivel: h.nivel }]));
       }
+      if (Array.isArray(m.catalogoBolas)) window.__plBolas = m.catalogoBolas.map(b => ({ id: b.id, nome: b.nome || ('Bola ' + b.id) }));
+    };
+    // o estado da conta (nível, bolas, automações). Com a /hunt no jogo, ele vem dela; sem ela, o Z Deck junta as
+    // partes que o servidor manda com o módulo do próprio jogo. Só leitura
+    let mesclar = null, fila = [];
+    const guardarEstado = (ev) => {
+      const d = ev.data;
+      if (window.__pokeidleHunt?.on || typeof d !== 'string' || !(d.includes('"t":"estado"') || d.includes('"t":"welcome"'))) return;
+      let m; try { m = JSON.parse(d); } catch { return; }
+      if ((m.t !== 'estado' && m.t !== 'welcome') || !m.estado) return;
+      const usar = (x) => { const e = mesclar(x); if (!e) return; window.__plEu = e; if (e.servidorAgora) window.__plDesvio = Date.now() - e.servidorAgora; };
+      if (mesclar) return usar(m.estado);
+      if (fila.push(m.estado) > 1) return; // o módulo já está chegando: as partes esperam na ordem
+      import('/shared/estado-delta.mjs').then((x) => { mesclar = x.criarMescladorDeEstado(); for (const p of fila) usar(p); fila = []; }).catch(() => { fila = []; });
     };
     // vendas, drops raros e mensagens privadas, pra tela Atividade (só leitura)
     const RAROS = new Set([70000, 70011, 70012, 70013, 70014, 70015, 70017, 70018, 70090, 70095, 59194, 40530]);
@@ -76,11 +78,10 @@ if (location.hostname === 'pokeidle.io') {
         if (m.dm.de && m.dm.de.toLowerCase() !== eu.toLowerCase()) mandar({ k: 'dm', de: String(m.dm.de).slice(0, 30), texto: String(m.dm.texto || '').slice(0, 160) });
       }
     };
-    function WS(...a) { const ws = new Orig(...a); try { if (new URL(String(a[0]), location.href).host === location.host) { window.__plWs = ws; ws.addEventListener('message', pedidos); ws.addEventListener('message', guardarHunts); ws.addEventListener('message', avisos); ws.addEventListener('message', partidas); ws.addEventListener('message', topCatch); } } catch {} return ws; }
+    function WS(...a) { const ws = new Orig(...a); try { if (new URL(String(a[0]), location.href).host === location.host) { window.__plWs = ws; ws.addEventListener('message', pedidos); ws.addEventListener('message', guardarHunts); ws.addEventListener('message', avisos); ws.addEventListener('message', partidas); if (!${LEVE}) ws.addEventListener('message', guardarEstado); } } catch {} return ws; }
     WS.prototype = Orig.prototype;
     for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) WS[k] = Orig[k];
     window.WebSocket = WS;
-    window.__plOuvirTop = topCatch;
   })()`).catch(() => {});
   // limite de quadros por segundo: o app liga/desliga por window.__plFps (0 = sem limite). Só o desenho fica mais
   // espaçado; a caça é contada no servidor.
@@ -280,7 +281,6 @@ function leveMotor() {
       for (const i of m.itensNossos || []) { L.itens.set(i.id, i); if (i.icon) L.icones[i.id] = i.icon.startsWith('/') ? i.icon : 'site/assets/items/' + i.icon; }
       window.__plAreas = Object.fromEntries(L.hunts.map(h => [h.slug, h.area]));
       window.__plHunts = Object.fromEntries(L.hunts.map(h => [h.slug, { nome: h.nome, nivel: h.nivel }]));
-      window.__plHuntLista = L.hunts.map(h => ({ slug: h.slug, nome: h.nome, nivel: Number(h.nivel) || 0, area: h.area || '', regiao: h.regiao || '', especies: (h.especies || []).map(x => ({ nome: x.nome, pokeId: x.pokeId, pontos: Number(x.pontos) || 1 })) }));
       window.__plBolas = L.bolas.map(b => ({ id: b.id, nome: b.nome || ('Bola ' + b.id) }));
       aplicar(mesclar(m.estado));
       try { L.sessao = M.sanearSessao(JSON.parse(ler(chaveSessao()) ?? 'null')) || M.sessaoNova(); } catch { L.sessao = M.sessaoNova(); }
@@ -303,7 +303,6 @@ function leveMotor() {
       if (m.alvo !== undefined) L.alvo = m.alvo;
       return;
     }
-    if (m.t === 'erro') L.ultimoErro = { t: Date.now(), msg: m.msg || m.chave || '' };
   }
   setInterval(() => enviar({ t: 'ping' }), 25000);
   setInterval(() => { // as mesmas folgas do jogo: 40 s/120 s no login, 30 s jogando

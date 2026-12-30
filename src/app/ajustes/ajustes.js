@@ -12,7 +12,6 @@ const AVISO_DE = {
   venda: ['coin', 'Venda no mercado', 'Uma conta vendeu um item.', 1, 1],
   dm: ['chat', 'Mensagem privada', 'Outro jogador escreveu para uma conta.', 1, 1],
   parada: ['alert', 'Farm parada ou sem bolas', 'Pokémon desmaiado ou pokebolas no fim.', 1, 1],
-  hunt: ['pin', 'Troca de hunt', 'O app mudou a hunt sozinho.', 0, 0],
   login: ['key', 'Login expirado', 'Twitch, Kick ou PokeIdle pediu login.', 1, 1],
   lives: ['play', 'Lives sem dar pontos', 'Nenhuma live da plataforma pontua há 40 min.', 1, 1],
   conta: ['lock', 'Conta parou', 'Caiu, abriu em outro lugar ou pede verificação.', 1, 1],
@@ -81,7 +80,7 @@ $('cc').innerHTML = `<div data-pag="mesa" class="mc"><section class="cx c7"><div
   <button class="abre c4" data-sec="sozinho"><span class="tli">${ic('bolt')}</span><h2>Automações</h2><span class="mu">Abrir o voto e pegar baús</span></button>
   <button class="abre c4" data-sec="discord"><span class="tli" id="mesaDcI">${ic('chat')}</span><h2>Discord</h2><span class="mu" id="mesaDc"></span></button>
   <button class="abre c4" data-sec="contas"><span class="tli">${ic('user')}</span><h2>Logins</h2><span class="mu">PokeIdle, Twitch e Kick</span></button>
-  <button class="abre c4" data-sec="extensoes"><span class="tli">${ic('puzzle')}</span><h2>Extensão /hunt</h2><span class="mu">Para a troca automática de hunt</span></button>
+  <button class="abre c4" data-sec="extensoes"><span class="tli">${ic('puzzle')}</span><h2>Extensão /hunt</h2><span class="mu">Só para consultar as hunts</span></button>
   <button class="abre fina c8" data-sec="app"><span class="tli">${ic('settings')}</span><span class="gr"><h2>O app</h2><span class="mu">Animações, início com o Windows, som, versão e créditos</span></span>${ic('right')}</button></div>` +
   Object.entries(SECOES).map(([k, [, h]]) => `<div data-pag="${k}" hidden>${h}</div>`).join('') + '<div data-pag="achados" class="cx" hidden></div>';
 

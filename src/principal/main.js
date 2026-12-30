@@ -5,7 +5,7 @@ const fs = require('fs');
 const RAIZ = path.join(__dirname, '..', '..'), SRC = path.join(RAIZ, 'src'); // raiz do projeto (ou do app instalado) e o código
 
 // mantém a mesma pasta de dados (logins, config) tanto rodando pelo atalho quanto instalado
-const { lerAnterior, pastaDeDados, iniciosAntigos } = require('./anterior.js'), ANTERIOR = lerAnterior(RAIZ);
+const { lerAnterior, pastaDeDados, iniciosAntigos, inicioTorto } = require('./anterior.js'), ANTERIOR = lerAnterior(RAIZ);
 app.setPath('userData', process.env.PL_USERDATA || pastaDeDados(app.getPath('appData'), 'z-deck', ANTERIOR.pasta)); // PL_USERDATA: pasta separada pros testes
 const APP_ID = 'com.zdeck.app', TESTING = !app.isPackaged && !!process.env.PL_DEBUG_PORT; // o app instalado não tem modo de teste
 // lives do mesmo site dividem um processo só (cada uma no seu repetia o site inteiro na memória). Contas do jogo têm partição própria e seguem separadas
@@ -38,7 +38,14 @@ const APOSENTADAS = ['repor', 'autoOvos', 'autoUltra', 'snipe'];
 function aposentar(c) {
   const s = c?.settings; if (!s) return c;
   for (const k of APOSENTADAS) delete s[k];
-  for (const a of Array.isArray(s.pokeAccounts) ? s.pokeAccounts : []) if (a) delete a.snipe;
+  if (s.avisos) delete s.avisos.hunt;
+  // a troca de hunt agora é do jogo: guarda o que cada conta usava só para o aviso da versão nova
+  const usava = [];
+  for (const a of Array.isArray(s.pokeAccounts) ? s.pokeAccounts : []) if (a) {
+    if (a.focus && a.focus !== 'off') usava.push({ id: a.id, modo: a.focus, ...(a.focus === 'pokemon' && a.alvo ? { alvo: a.alvo } : {}) });
+    for (const k of ['snipe', 'focus', 'alvo', 'huntPk']) delete a[k];
+  }
+  if (usava.length) s.huntAviso = usava;
   return c;
 }
 function loadConfig() {
@@ -550,9 +557,11 @@ app.on('web-contents-created', (_e, wc) => {
 // ---------- bandeja (perto do relógio) e iniciar com o Windows ----------
 let tray = null, quitting = false;
 require('./discord.js');
+// só o app instalado: aberto pelo código, o Windows guardaria o Electron sem o app e abriria uma janela vazia
+const definirInicio = (on) => { if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: on, args: ['--hidden'] }); };
 const iniciaJunto = () => app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin;
 ipcMain.handle('inicio:ler', () => iniciaJunto());
-ipcMain.handle('inicio:definir', (_e, on) => { if (!TESTING) { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--hidden'] }); } return iniciaJunto(); });
+ipcMain.handle('inicio:definir', (_e, on) => { definirInicio(!!on); return iniciaJunto(); });
 const SITES = { guias: 'https://pokeidleguide.io/#guias', apoio: 'https://livepix.gg/zeeqtae', novidades: 'https://github.com/dgomes04/z-deck/releases', baixar: 'https://github.com/dgomes04/z-deck/releases/latest',
   hunt: 'https://chromewebstore.google.com/detail/' + extensoes.IDS.hunt };
 ipcMain.handle('abrir:site', (_e, qual) => { if (Object.hasOwn(SITES, qual)) shell.openExternal(SITES[qual]); });
@@ -561,15 +570,15 @@ function reatarInicio() {
   if (!app.isPackaged) return;
   const RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', reg = (a, f) => require('child_process').execFile('reg', a, f);
   reg(['query', RUN], (e, txt) => {
-    const l = e ? [] : iniciosAntigos(txt, process.execPath, ANTERIOR.exe, APP_ID); if (!l.length) return;
-    app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] });
+    const l = e ? [] : iniciosAntigos(txt, process.execPath, ANTERIOR.exe, APP_ID); if (!l.length && (e || !inicioTorto(txt, process.execPath, APP_ID))) return;
+    definirInicio(true);
     for (const n of l) reg(['delete', RUN, '/v', n, '/f'], () => {}); // duas entradas abririam o app duas vezes
   });
 }
 function setupTray(win, iconPath) {
   const show = () => { if (win.isMinimized()) win.restore(); win.show(); win.focus(); };
   const logo = (p, ms = 800) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]).catch(() => null); // app ocupado: o menu abre sem a situação
-  const sair = () => { quitting = true; app.quit(); }, inicio = () => { if (!TESTING) app.setLoginItemSettings({ openAtLogin: !iniciaJunto(), args: ['--hidden'] }); };
+  const sair = () => { quitting = true; app.quit(); }, inicio = () => definirInicio(!iniciaJunto());
   const menu = require('./bandeja.js').criar({
     dados: async () => ({ versao: app.getVersion().replace(/\.0$/, ''), estado: 'Rodando', ...await logo(naTela('bandejaDados()')), inicio: iniciaJunto() }),
     faz: async (item) => {

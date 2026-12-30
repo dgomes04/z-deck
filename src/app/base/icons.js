@@ -48,7 +48,7 @@ const ICONS = {
   chest: '<path d="M4 10a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v9H4zM4 12h16M12 10v5"/>',
   right: '<path d="m9 6 6 6-6 6"/>',
   minus: '<path d="M5 12h14"/>',
-  huntver: '<path d="M12 21s-6-5.2-6-10a6 6 0 0 1 11.7-1.9"/><circle cx="12" cy="11" r="1.6"/><circle cx="17" cy="15.5" r="2.8"/><path d="m19.2 17.7 2.3 2.3"/>',
+
   expand: '<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M5 20c.6-3.6 3.4-5.5 7-5.5s6.4 1.900 7 5.500"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',

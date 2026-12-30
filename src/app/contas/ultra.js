@@ -1,6 +1,5 @@
 // Otimizar: liga o Modo ULTRA Economia do próprio jogo em todas as contas (a caça continua no servidor;
-// a tela do jogo vira só uma caixa com os números). Quando uma automação precisa da tela (Mapa, Market,
-// bônus de live), sai do Ultra só naquela conta por alguns segundos e volta.
+// a tela do jogo vira só uma caixa com os números).
 
 // ---------- dentro do jogo ----------
 async function pageUltra(ligar) {
@@ -43,21 +42,6 @@ async function aplicarUltra(id, ligar) {
   const wv = pokeViews[id];
   if (!wv || leveLigado(wv)) return; // no modo leve não há tela pra economizar
   try { return await runIn(wv, pageUltra, ligar, 20e3); } catch { return { erro: 'o jogo não respondeu' }; }
-}
-
-// sai do Ultra só nesta conta enquanto a automação usa a tela, e volta depois. Vale o que está ligado no jogo: dá pra ligar
-// o Ultra por lá, sem passar pelo Z Deck
-const pageEmUltra = () => document.documentElement.classList.contains('modo-ultra');
-async function comTelaDoJogo(wv, fn) {
-  if (leveLigado(wv)) return comJogoAberto(wv, () => comTelaAberta(wv, fn));
-  return comTelaAberta(wv, fn);
-}
-async function comTelaAberta(wv, fn) {
-  const estava = await runIn(wv, pageEmUltra, null, 8e3).catch(() => false);
-  if (!estava) return fn();
-  try { await runIn(wv, pageUltra, false, 20e3); await sleep(800); } catch { /* segue mesmo assim */ }
-  try { return await fn(); }
-  finally { if (!contaDe(wv)?.ultraTirar) await runIn(wv, pageUltra, true, 20e3).catch(() => {}); } // você pode ter desligado o Ultra enquanto isso
 }
 
 // O jogo guarda o Ultra em cada conta, mesmo fechado. Então desligar vale por conta (a.ultraTirar) até ser confirmado na

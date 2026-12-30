@@ -47,11 +47,26 @@ async function primeiraVez() {
     certo(await a.js("document.querySelector('#bvNome').value === 'Minha conta'"), 'perdeu o nome'); const l = [];
     for (let i = 0; i < 4; i++) { l.push(...await limpa(a, `passo ${i + 1}`)); if (i < 3) { await a.js("document.querySelector('#bvA').click(); 1"); await dorme(500); } } certo(!l.length, l.join('\n        '));
   });
-  await t('primeira abertura: nada vem ligado', async () => certo(await a.js("[...document.querySelectorAll('#jan input[type=checkbox]')].length === 3 && ![...document.querySelectorAll('#jan input[type=checkbox]')].some(c => c.checked)"), 'alguma automação começa ligada'));
+  await t('primeira abertura: nada vem ligado', async () => certo(await a.js("[...document.querySelectorAll('#jan input[type=checkbox]')].length === 2 && ![...document.querySelectorAll('#jan input[type=checkbox]')].some(c => c.checked)"), 'alguma automação começa ligada'));
   await t('primeira abertura: termina no Início, com o nome certo e o botão Entrar', async () => { await a.js("document.querySelector('#bvA').click(); 1"); await dorme(500); certo(await a.js("document.body.dataset.tela === 'inicio' && !document.querySelector('#vjan').classList.contains('on') && document.querySelector('#inicio').textContent.includes('Minha conta')"), 'não chegou no Início'); certo(await a.ate("[...document.querySelectorAll('#inicio button')].some(b => b.textContent.trim() === 'Entrar' && b.checkVisibility())", 25e3), 'não aparece como entrar na conta'); });
   await t('sem login: Lives e Ferramentas explicam o que falta', async () => { await a.js("mostrarTela('lives'); 1"); await dorme(900); certo(await a.js("/quando uma conta entrar no jogo/.test(document.querySelector('#lives').innerText)"), 'a tela Lives fica vazia sem explicar'); await a.js("abrirFerramenta('poder'); 1"); certo(await a.ate("ferrWv.executeJavaScript('/Nenhuma conta aberta/.test(document.body.innerText)')", 10e3), 'a Calculadora não explica'); });
   await a.js('window.resizeTo(1000, 640); 1'); await dorme(1500); await a.fechar();
   await t('a janela reabre do tamanho em que ficou', async () => { const b = await abrir(a.dados); const r = await b.js('[outerWidth, outerHeight]'); await b.fechar(); certo(r[0] === 1000 && r[1] === 640, `abriu em ${r}`); });
+}
+
+async function vindoDaTroca() { // quem usava a troca de hunt e atualizou
+  const dados = fs.mkdtempSync(path.join(os.tmpdir(), 'zdeck-telas-')), c = (id, name, focus, alvo) => ({ id, name, focus, alvo });
+  fs.writeFileSync(path.join(dados, 'config.json'), JSON.stringify({ channels: [], settings: { pokeAccounts: [c('poke', 'Ash', 'xp'), c('poke-2', 'W'.repeat(60), 'ouro'), c('poke-3', '<b>Brock</b>', 'pokemon', 'Larvitar'), c('poke-4', 'Gary', 'off')], pokeMain: 'poke', farmar: { twitch: false, kick: false } } }));
+  const a = await abrir(dados), aberta = "document.querySelector('#vjan').classList.contains('on') && !!document.querySelector('#havOk')";
+  await t('troca de hunt: quem usava vê o que escolher em cada conta', async () => {
+    certo(await a.ate(aberta), 'o aviso não abriu'); await dorme(400); const l = await a.js("[...document.querySelectorAll('.hav .li')].map(x => x.innerText.replace(/\\n+/g, '|'))");
+    certo(l.length === 3 && l[0] === 'Ash|Escolha XP|Estava em Mais XP no Z Deck' && /Escolha Coins/.test(l[1]) && l[2] === '<b>Brock</b>|Escolha a hunt no Mapa|Estava farmando Larvitar, que o jogo não faz sozinho', JSON.stringify(l));
+    for (const w of [1440, 760]) { await a.js(`window.resizeTo(${w}, 560); 1`); await dorme(500); const x = await limpa(a, 'aviso ' + w); certo(!x.length, x.join('\n        ')); }
+    await a.js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); 1"); certo(await a.js(aberta), 'fechou sem ler');
+    await a.clica("document.querySelector('#havOk')"); certo(await a.js("!document.querySelector('#vjan').classList.contains('on') && !cfg.settings.huntAviso"), 'Entendi não fechou'); await a.js('window.api.saveConfig(cfg)'); // a cópia de teste não grava sozinha
+  });
+  await a.fechar();
+  await t('troca de hunt: o aviso não volta ao reabrir', async () => { const b = await abrir(dados); await dorme(2500); const v = await b.js(aberta); await b.fechar(); certo(v === false, 'apareceu de novo'); });
 }
 
 async function diaADia() {
@@ -61,6 +76,17 @@ async function diaADia() {
   await t('o menu abre cada tela e marca onde você está', async () => { for (const [k, n] of [...TELAS, ['ajustes', null]]) { await a.js(`document.querySelector('#lado [data-tela="${k}"]').click(); 1`); await dorme(250); certo(await a.js(`document.body.dataset.tela === '${k}' && document.querySelector('#lado [data-tela="${k}"]').getAttribute('aria-current') === 'page' && document.querySelectorAll('#lado [aria-current]').length === 1`), `${k}: não abriu ou não marcou`); if (n) certo(await a.js(`document.querySelector('#topoTit').textContent === '${n}'`), `${k}: título errado`); } });
   for (const [w, h] of [[1440, 800], [760, 560]]) await t(`12 telas legíveis e sem cortes em ${w} × ${h}`, async () => { await a.js(`window.resizeTo(${w}, ${h}); 1`); await dorme(700); const l = []; for (const [k, s] of [...TELAS.filter(([k]) => k !== 'ferramentas').map(([k]) => [k]), ...SECOES.map((s) => ['ajustes', s])]) { await a.js(`mostrarTela('${k}', ${JSON.stringify(s)}); 1`); await dorme(1500); l.push(...await limpa(a, s || k)); } certo(!l.length, l.join('\n        ')); });
   await t('janela mínima: cada conta tem pelo menos 270 px e dá para rolar até a última', async () => { await a.js("window.resizeTo(300, 300); cfg.settings.pokeLayout = 'cols'; mostrarTela('contas'); applyPokeLayout(); 1"); await dorme(900); const r = await a.js("(() => { const v = document.querySelector('#pokeView'), c = [...v.querySelectorAll('.ptile')].map(x => x.getBoundingClientRect().width); v.scrollLeft = 1e5; const u = [...v.querySelectorAll('.ptile')].at(-1).getBoundingClientRect(); return { w: outerWidth, c, fim: Math.round(u.right) <= innerWidth }; })()"); certo(r.w >= 720 && r.c.length === 4 && r.c.every((x) => x >= 269) && r.fim, JSON.stringify(r)); });
+  await t('Melhor hunt do jogo: o selo cabe em qualquer largura e o clique abre a conta', async () => {
+    const poe = "(() => { const m = [{ on: true, por: 'ouro', pausa: '' }, { on: true, por: 'xp', pausa: 'centro' }, { on: false, por: 'xp', pausa: '' }, null]; cfg.settings.pokeAccounts.forEach((c, i) => { tileInfo[c.id] = { pk: 'Onix', melhorHunt: m[i] }; pintarMelhor(c.id); }); return 1; })()";
+    for (const [w, lay] of [[1440, 'cols'], [760, 'cols'], [1440, 'grid'], [1440, 'focus']]) {
+      await a.js(`window.resizeTo(${w}, 700); cfg.settings.pokeLayout = '${lay}'; mostrarTela('contas'); applyPokeLayout(); 1`); await dorme(600); await a.js(poe);
+      const r = await a.js("[...document.querySelectorAll('.ptile')].map(t => { const b = t.querySelector('.melh'), c = b.getBoundingClientRect(), q = t.getBoundingClientRect(); return { txt: b.hidden ? '' : b.textContent, dentro: b.hidden || (c.left >= q.left - 1 && c.right <= q.right + 1), b: b.hidden || b.querySelector('b').getBoundingClientRect().right <= c.right }; })");
+      certo(r.map((x) => x.txt).join('|') === 'Melhor huntCoins|Melhor hunt pausadavocê saiu da hunt|Hunt manual|' && r.every((x) => x.dentro && x.b), `${w} ${lay}: ${JSON.stringify(r)}`);
+    }
+    await a.js("cfg.settings.pokeLayout = 'cols'; applyPokeLayout(); 1"); await dorme(400); await a.js(poe); await a.clica("document.querySelectorAll('.ptile')[1].querySelector('.melh')");
+    certo(await a.js("cfg.settings.pokeLayout === 'focus' && cfg.settings.pokeSel === 'poke-2'"), 'o clique não abriu a conta'); certo(await a.js("!document.querySelector('[data-a=focus], [data-a=conferir]')"), 'sobrou o menu antigo');
+    await a.js("cfg.settings.pokeLayout = 'cols'; applyPokeLayout(); window.resizeTo(1440, 800); 1"); await dorme(500);
+  });
   await t('vista Foco: só a conta escolhida aparece', async () => { await a.js("cfg.settings.pokeLayout = 'focus'; applyPokeLayout(); 1"); await dorme(500); certo(await a.js("(() => { const v = document.querySelector('#pokeView').getBoundingClientRect(), solo = document.querySelector('.ptile.solo'); for (let x = v.left + 4; x < v.right; x += 12) for (let y = v.top + 4; y < v.bottom; y += 12) { const e = document.elementFromPoint(x, y)?.closest('.ptile'); if (e && e !== solo) return false; } return !!solo; })()"), 'outra conta aparece por trás'); await a.js("cfg.settings.pokeLayout = 'cols'; applyPokeLayout(); window.resizeTo(1440, 800); 1"); await dorme(700); });
   await t('nada clicável fica fora do alcance do teclado', async () => { const l = []; for (const [k] of [...TELAS, ['ajustes']]) { await a.js(`mostrarTela('${k}'); 1`); await dorme(700); l.push(...await a.js("[...document.querySelectorAll('*')].filter(e => e.checkVisibility({ opacityProperty: true }) && getComputedStyle(e).cursor === 'pointer' && !e.closest('button,a,input,select,label,summary,[tabindex],webview')).map(e => e.tagName + ' ' + e.textContent.trim().slice(0, 40))")); } certo(!l.length, l.slice(0, 8).join(' | ')); });
   await t('Ctrl K: acha a tela sem acento, abre com Enter e fecha com Esc devolvendo o foco', async () => {
@@ -135,7 +161,7 @@ async function diaADia() {
   });
   await t('Procurar versão nova: as opções e o botão, com o mouse, legíveis nos dois tamanhos', async () => {
     const l = [], res = () => a.js("document.getElementById('prRes').textContent + ' | ' + document.getElementById('prBt').textContent"), responde = (v, ms = 0) => a.principal(`{ const { ipcMain } = require('electron'); ipcMain.removeHandler('versao:nova'); ipcMain.handle('versao:nova', async () => { global.procuras = (global.procuras || 0) + 1; await new Promise(r => setTimeout(r, ${ms})); return { atual: '9.3.0', versao: ${JSON.stringify(v)} }; }); } 1`), quantas = () => a.principal('global.procuras || 0'), opcao = (o) => a.clica(`document.querySelector('#prSeg [data-p=${o}]')`), botao = () => a.clica("document.getElementById('prBt')");
-    await a.js("window.__av = []; window.__N = window.Notification; window.Notification = function (t) { __av.push(t); }; 1");
+    await a.js("window.__av = []; window.__N = window.Notification; window.Notification = function (t) { if (/^Saiu o Z Deck/.test(t)) __av.push(t); }; 1");
     for (const [w, h] of [[1440, 800], [760, 560]]) {
       await responde('9.3.0', 2500); await a.js(`window.resizeTo(${w}, ${h}); Object.assign(cfg.settings, { procurar: 'nunca', versaoEm: 0 }); delete cfg.settings.versaoAvisada; procuraFalha = 0; procuraFalhou = false; versao = { atual: '9.3.0', versao: null }; atl = { etapa: 'parado', pode: true }; mostrarTela('ajustes', 'app'); pintarAtualizar(); 1`); await dorme(700); await a.js("document.getElementById('prBt').scrollIntoView({ block: 'center' }); 1"); await dorme(200);
       const q0 = await quantas(); certo(/Ainda não procurou/.test(await res()), await res()); l.push(...await limpa(a, `nunca ${w}`)); await opcao('nunca'); await dorme(200); certo(await quantas() === q0, 'Nunca procurou sozinho');
@@ -147,7 +173,7 @@ async function diaADia() {
       await a.js("atl = { etapa: 'baixando', pode: true, versao: '9.4.0', pct: 10 }; pintarAtualizar(); 1"); certo(/Baixando a versão 9\.4\. \| Cancelar/.test(await res()), await res()); await a.js("atl = { etapa: 'pronta', pode: true, versao: '9.4.0' }; pintarAtualizar(); 1"); certo(/pronta para instalar\. \| Reiniciar agora/.test(await res()), await res());
       await a.js("atl = { etapa: 'parado', pode: false }; pintarAtualizar(); 1"); certo(/Baixar pelo site/.test(await res()), await res());
     }
-    await dorme(5300); certo((await a.js('__av.length')) === 0, 'avisou no computador o que a pessoa acabou de ver'); await a.js("window.Notification = __N; delete cfg.settings.procurar; delete cfg.settings.versaoVista; versao = { atual: '9.3.0', versao: null }; pintarAtualizar(); 1");
+    await dorme(5300); certo((await a.js('__av.length')) === 0, 'avisou no computador o que a pessoa acabou de ver: ' + JSON.stringify(await a.js('__av'))); await a.js("window.Notification = __N; delete cfg.settings.procurar; delete cfg.settings.versaoVista; versao = { atual: '9.3.0', versao: null }; pintarAtualizar(); 1");
     certo(!l.length, l.join('\n        '));
   });
   await t('Procurar versão nova: ao reabrir, lembra a opção e a versão que já tinha achado', async () => {
@@ -206,6 +232,6 @@ async function diaADia() {
   await a.fechar();
 }
 (async () => {
-  try { await Promise.all([SO && !process.env.PRIMEIRA ? null : primeiraVez(), diaADia()]); } catch (e) { ruim++; console.log('FALHOU', e.message); } finally { for (const p of abertos) await fechar(p); }
+  try { await Promise.all([SO && !process.env.PRIMEIRA ? null : primeiraVez(), diaADia(), SO && !SO.test('troca de hunt: quem usava') ? null : vindoDaTroca()]); } catch (e) { ruim++; console.log('FALHOU', e.message); } finally { for (const p of abertos) await fechar(p); }
   console.log(ruim ? `${ruim} de ${feitos} falharam` : `${feitos} testes passaram`); process.exit(ruim ? 1 : 0);
 })();

@@ -140,8 +140,3 @@ function statsShiny(acc, hunt, kind, n) {
   statsDirty = true;
   save(); // shiny é raro: grava na hora
 }
-
-function statsHunt(acc, from, to, gain) {
-  stats().hunts.push({ t: Date.now(), acc, from, to, gain });
-  statsDirty = true;
-}

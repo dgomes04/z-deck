@@ -445,7 +445,8 @@ const MAX_ACCOUNTS = 4;
 const pokeViews = {}; // id -> webview
 let pokePreloadUrl = null, huntExtInfo = null;
 
-// uma automação por vez em cada aba do jogo (boost e hunt não se atropelam)
+function accName(id) { return cfg.settings.pokeAccounts.find(a => a.id === id)?.name || id; }
+// uma tarefa por vez em cada aba do jogo
 const wvLocks = new Map();
 function withLock(wv, fn) {
   const prev = wvLocks.get(wv) || Promise.resolve();
@@ -459,30 +460,12 @@ function withLock(wv, fn) {
   return next;
 }
 
-// info de cada conta, lida de dentro do jogo (usa o "estado" que a /hunt escuta; senão, a tela)
+// info de cada conta, lida de dentro do jogo (o "estado" que o jogo recebe; senão, a tela)
 async function pageTileInfo() {
   const LEVE = window.__plLeve ? window.__plLeve.resumo() : null; // modo leve: os números da sessão vêm da conexão
   const vis = (e) => e && e.offsetParent;
   const PIH = window.__pokeidleHunt;
   if (PIH && PIH.on && !window.__plEuHook) { window.__plEuHook = true; PIH.on('estado', (e) => { window.__plEu = e; if (e?.servidorAgora) window.__plDesvio = Date.now() - e.servidorAgora; }); }
-  // lista de hunts do "welcome" (slug -> área), pra saber se a hunt atual é da Outland
-  if (PIH && PIH.on && !window.__plWelHook) {
-    window.__plWelHook = true;
-    PIH.on('welcome', (m) => {
-      const areas = {};
-      const walk = (o, d) => {
-        if (!o || typeof o !== 'object' || d > 4) return;
-        if (Array.isArray(o)) { for (const h of o) if (h && h.slug && h.area) areas[h.slug] = h.area; else walk(h, d + 1); return; }
-        for (const k of Object.keys(o)) walk(o[k], d + 1);
-      };
-      walk(m, 0);
-      window.__plAreas = areas;
-      const hunts = {}; // slug -> nome e nível (pra mostrar a hunt mesmo com o jogo em Ultra)
-      for (const h of (Array.isArray(m.hunts) ? m.hunts : [])) if (h && h.slug) hunts[h.slug] = { nome: h.nome || h.name || h.titulo || null, nivel: h.nivel ?? h.level ?? null };
-      window.__plHunts = hunts;
-      if (Array.isArray(m.catalogoBolas)) window.__plBolas = m.catalogoBolas.map(b => ({ id: b.id, nome: b.nome || b.name || ('Bola ' + b.id) }));
-    });
-  }
   const eu = window.__plEu || {};
   const area = eu.huntSlug && window.__plAreas ? window.__plAreas[eu.huntSlug] || null : null;
   const pk = (eu.pokemons || []).find(p => p.id === eu.activeId);
@@ -559,6 +542,8 @@ async function pageTileInfo() {
       .map(([id, nome, tipo]) => ({ id, nome, tipo, qtd: Number(eu.items[id] || 0),
         usa: (tipo === 'revive' ? eu.automation?.reviveIds : eu.automation?.potionIds)?.includes(id) || false }))
       .filter(x => x.qtd > 0 || x.usa) : null,
+    // "Melhor hunt", a automação do próprio jogo: só mostra como ela está. Quem liga e desliga é a pessoa, no jogo
+    melhorHunt: eu.automation ? { on: !!eu.automation.huntAuto?.on, por: String(eu.automation.huntAuto?.por || ''), pausa: String(eu.huntAuto?.pausa || '') } : null,
     autoRevive: eu.automation ? !!eu.automation.autoRevive : null,
     autoPocao: eu.automation ? !!eu.automation.autoPotion : null,
     gold: typeof eu.gold === 'number' ? eu.gold : null,
@@ -614,27 +599,6 @@ function pageJogarAqui() {
   if (b) { b.click(); return true; }
   return false;
 }
-// muda o jeito de escolher a hunt de uma conta (quadro da conta e primeira abertura usam esta mesma função)
-// modo: off · xp · ouro · shiny · outland · topcatch · pokemon (com o nome em alvo)
-window.mudarHunt = function (id, modo, alvo) {
-  const a = cfg.settings.pokeAccounts.find(x => x.id === id);
-  if (!a) return { ok: false, msg: 'conta não encontrada' };
-  if (!['off', 'xp', 'ouro', 'shiny', 'outland', 'topcatch', 'pokemon'].includes(modo)) return { ok: false, msg: 'modo inválido' };
-  if (modo === 'pokemon') {
-    const nome = String(alvo ?? '').replace(/[^\p{L}\p{N} .'’:-]/gu, '').trim().slice(0, 40);
-    if (!nome && !a.alvo) return { ok: false, msg: 'digite o nome do Pokémon' };
-    if (nome) a.alvo = nome;
-  }
-  const mudou = a.focus !== modo || modo === 'pokemon';
-  a.focus = modo; save();
-  if (mudou && typeof huntState !== 'undefined' && huntState[id]) { huntState[id].pending = null; huntState[id].ultima = null; huntState[id].tc = null; huntState[id].falhas = 0; }
-  pintarHunt(a);
-  blog(`${a.name}: hunt ${modo === 'off' ? 'manual' : modo === 'pokemon' ? `farmando ${a.alvo}` : modo === 'topcatch' ? 'no Top Catch, um por vez a partir de Kanto' : modo === 'outland' ? 'na maior Outland liberada, na hunt com mais XP/h' : 'automática por ' + modo}.`, '', 'hunt');
-  if (modo !== 'off' && window.huntCheckAccount) window.huntCheckAccount(id, true); // não espera: a troca pode levar um minuto
-  renderPokeCards();
-  return { ok: true };
-};
-
 window.retomarConta = async function (id) {
   const wv = pokeViews[id];
   if (!wv) return { ok: false, msg: 'conta não está aberta no app' };
@@ -715,6 +679,7 @@ async function refreshTileInfo() {
     if (i && !i.login && !i.outra && window.statsShinyNovos) statsShinyNovos(id, i);
     const tile = wv.closest('.ptile');
     if (!tile) continue;
+    pintarMelhor(id);
     const el = tile.querySelector('.tinfo');
     if (!i) el.textContent = 'carregando…';
     else if (i.login) el.innerHTML = `<span class="pc-warn">${ic('lock')}deslogada</span>`;
@@ -728,14 +693,6 @@ async function refreshTileInfo() {
   }
   renderPokeChips();
   renderPokeCards();
-}
-
-// ↻ confere a hunt da conta na hora
-async function checkNowAccount(id) {
-  const a = cfg.settings.pokeAccounts.find(x => x.id === id);
-  if (!a.focus || a.focus === 'off') blog(`${a.name}: a hunt está no manual. Escolha XP, Ouro, Shiny, Outland, Top Catch ou um Pokémon no menu da conta.`, '', 'hunt');
-  else await window.huntCheckAccount(id, true);
-  await refreshTileInfo();
 }
 
 // layout: 'grid' (2×2), 'main3' (uma grande + as outras do lado), 'focus' (só a selecionada)
@@ -785,7 +742,7 @@ function buildPokeHub() {
     const isMain = cfg.settings.pokeMain === a.id;
     tile.classList.toggle('main', isMain);
     tile.querySelector('.star').innerHTML = isMain ? ic('star') : '';
-    pintarHunt(a); pokeSom(a); pintarLeve(a);
+    pintarMelhor(a.id); pokeSom(a); pintarLeve(a);
   });
   pokeWv = pokeViews[cfg.settings.pokeMain] || null;
   $('pokeAdd').hidden = accs.length >= MAX_ACCOUNTS; // já tem 4 contas (o máximo do jogo): some
@@ -800,27 +757,17 @@ function criarQuadro(a) {
   const bt = (k, icn, tit, cls = '') => `<button class="iconbtn sm ${cls}" data-a="${k}" title="${tit}" aria-label="${tit}">${ic(icn)}</button>`;
   tile.innerHTML = `<div class="tbar"><span class="sdot"></span><span class="star"></span><input title="Nome da conta (clique pra renomear)"><span class="ubadge">ULTRA</span><span class="tinfo">carregando…</span>
     <button class="fullExit" data-a="fullx" title="Sair da tela cheia (Esc)">Sair da tela cheia</button><span class="ttime" title="Tempo da sessão"></span><span class="tmem" title="Memória desta conta"></span>${bt('mais', 'dots', 'Mais opções')}<span class="quebra"></span>
-    <span class="hsel" title="Troca automática de hunt">${ic('pin')}<select data-a="focus" aria-label="Troca automática de hunt">
-      <option value="off">Hunt manual</option><option value="xp">Mais XP</option><option value="ouro">Mais ouro</option><option value="shiny">Shiny</option><option value="outland">Outland</option><option value="topcatch">Top Catch</option><option value="pokemon">Um Pokémon…</option><option value="outro" hidden>Trocar Pokémon…</option></select>
-      <span class="halvo" hidden><input data-a="alvo" placeholder="Larvitar" maxlength="40" aria-label="Pokémon que esta conta vai farmar"><button data-a="alvook" class="accent">Farmar</button></span></span>
-    ${bt('conferir', 'huntver', 'Conferir a hunt agora', 'so-foco')}
+    <button class="melh" data-a="melhor" hidden></button>
     <span class="zoom so-foco">${bt('zmenos', 'minus', 'Diminuir')}<button class="zt" data-a="znormal" title="Voltar a 100%">100%</button>${bt('zmais', 'plus', 'Aumentar')}</span>
     <button class="iconbtn sm som" data-a="som"></button><button class="iconbtn sm leve" data-a="leve"></button>
     ${bt('reload', 'refresh', 'Recarregar', 'so-foco')}${bt('full', 'fullscreen', 'Tela cheia')}</div>
     <div class="fech"><b>Conta fechada</b><span>Não está farmando. O login continua salvo.</span><button data-a="abrir" class="accent">Abrir conta</button></div>`;
-  const q = (k) => tile.querySelector(`[data-a=${k}]`), sel = q('focus'), alvoInp = q('alvo'), caixa = tile.querySelector('.halvo'), inp = tile.querySelector('input');
-  // hunt: escolher "Pokémon" abre o campo por cima do jogo; só vale quando confirmar
-  const abrirAlvo = () => { caixa.hidden = false; alvoInp.value = a.alvo || ''; alvoInp.focus(); alvoInp.select(); };
-  const confirmar = () => { const r = mudarHunt(a.id, 'pokemon', alvoInp.value); if (!r.ok) { blog(`${a.name}: ${r.msg}.`, 'err', 'hunt'); alvoInp.focus(); } else caixa.hidden = true; };
-  sel.onchange = () => { if (sel.value === 'outro' || (sel.value === 'pokemon' && !a.alvo)) return abrirAlvo(); caixa.hidden = true; mudarHunt(a.id, sel.value, a.alvo); };
-  alvoInp.onkeydown = (e) => { if (e.key === 'Enter') confirmar(); if (e.key === 'Escape') { e.stopPropagation(); caixa.hidden = true; pintarHunt(a); } };
-  q('alvook').onclick = confirmar;
-  caixa.addEventListener('focusout', () => setTimeout(() => { if (!caixa.contains(document.activeElement)) { caixa.hidden = true; pintarHunt(a); } }, 150));
+  const q = (k) => tile.querySelector(`[data-a=${k}]`), inp = tile.querySelector('input');
   inp.value = a.name;
   inp.onchange = () => { a.name = inp.value.trim() || a.name; inp.value = a.name; save(); renderPokeChips(); hubAtualizar(); renderPokeCards(); };
   inp.onkeydown = (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = a.name; inp.blur(); } };
   q('mais').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); menuConta(a.id, r.right - 215, r.bottom + 4); };
-  q('conferir').onclick = () => checkNowAccount(a.id);
+  q('melhor').onclick = () => abrirConta(a.id);
   q('reload').onclick = () => recarregarConta(a.id);
   q('full').onclick = () => setPokeFull(tile.classList.contains('full') ? null : tile);
   q('fullx').onclick = () => setPokeFull(null);
@@ -835,13 +782,23 @@ function criarQuadro(a) {
   tile.querySelector('.tbar').addEventListener('contextmenu', (e) => { if (e.target.closest('input')) return; e.preventDefault(); menuConta(a.id, e.clientX, e.clientY); });
   return tile;
 }
-function pintarHunt(a) {
-  const tile = pokeTiles[a.id], sel = tile?.querySelector('[data-a=focus]');
-  if (!sel) return;
-  const noPk = a.focus === 'pokemon' && a.alvo;
-  sel.querySelector('[value=pokemon]').textContent = noPk ? 'Só ' + a.alvo : 'Um Pokémon…';
-  sel.querySelector('[value=outro]').hidden = !noPk;
-  sel.value = a.focus || 'off';
+// a automação "Melhor hunt" do jogo, por conta: [cor, título, detalhe] (null = ainda não se sabe)
+const MELHOR_POR = { xp: 'XP', ouro: 'Coins', abates: 'Abates' };
+const MELHOR_PAUSA = { centro: 'você saiu da hunt', safari: 'espera o Safari acabar', torre: 'espera a Torre acabar', boss: 'espera o boss acabar', mistico: 'espera a arena acabar', semHunt: 'nenhuma hunt segura agora' };
+function melhorTxt(i) {
+  const m = i && !i.login && !i.outra ? i.melhorHunt : null;
+  if (!m) return null;
+  if (!m.on) return ['', 'Hunt manual', ''];
+  return m.pausa ? ['pausa', 'Melhor hunt pausada', MELHOR_PAUSA[m.pausa] || 'veja o motivo no jogo'] : ['liga', 'Melhor hunt', MELHOR_POR[m.por] || ''];
+}
+function pintarMelhor(id) {
+  const b = pokeTiles[id]?.querySelector('[data-a=melhor]'), t = melhorTxt(tileInfo[id]);
+  if (!b) return;
+  b.hidden = !t;
+  if (!t) return;
+  b.className = 'melh ' + t[0];
+  pintar(b, `${ic('pin')}<b>${t[1]}</b>${t[2] ? `<span>${t[2]}</span>` : ''}`);
+  b.title = `${t[1]}${t[2] ? `: ${t[2]}` : ''}. Você liga e desliga dentro do jogo, em Automações, Melhor hunt.`;
 }
 function criarJogo(a, tile) {
   const wv = document.createElement('webview');
@@ -883,7 +840,6 @@ function criarJogo(a, tile) {
 // o que o app sabia da página que saiu
 function esquecerConta(id) {
   for (const m of [tileInfo, pokeHealthState, mortoDesde, carregadaEm, shinyLast]) delete m[id];
-  if (typeof huntState !== 'undefined') delete huntState[id];
   if (uso) delete uso.porConta[id];
 }
 // × da aba: encerra a página e limpa só o cache. Login, configurações e contadores da sessão ficam.
@@ -935,7 +891,6 @@ function menuConta(id, x, y) {
   if (a.fechada) it('play', 'Abrir conta', () => abrirFechada(id));
   else {
     it('refresh', 'Recarregar', () => recarregarConta(id));
-    it('huntver', 'Conferir a hunt agora', () => checkNowAccount(id));
     if (tileInfo[id]?.login) it('key', 'Login em janela', () => window.api.login('pokeidle', 'persist:' + id));
   }
   if (!a.fechada) it('user', 'Votar', () => abrirVoto(id));
@@ -984,29 +939,11 @@ function reloadPoke(id) {
   if (!wv) return;
   try { wv.reload(); } catch { wv.src = urlDaConta(cfg.settings.pokeAccounts.find(a => pokeViews[a.id] === wv) || {}); } // ainda carregando: começa de novo
 }
-// Quadro pequeno faz o jogo trocar pro layout de celular (botões no Menu, sem a barra lateral
-// e sem o /hunt). Reduz o zoom pra página "enxergar" pelo menos 1400 px de largura.
-// Fica no tamanho normal (layout menor, como o jogo escolhe). Só durante a leitura da /hunt,
-// que some nesse layout, o zoom diminui por alguns segundos e depois volta.
-const POKE_MIN_CSS_WIDTH = 1400;
-const desktopUsers = new Map(); // wv -> quantas automações pediram o layout de computador
+// Quadro pequeno: o jogo usa o layout de celular dele, no tamanho normal.
 const zoomDaConta = (wv) => cfg.settings.pokeLayout === 'focus' ? (contaDe(wv)?.zoom || 100) / 100 : 1; // os botões − e + valem no Foco
 function fitPokeZoom(wv) {
-  const z = leveLigado(wv) ? zoomDaConta(wv) : desktopUsers.get(wv) ? Math.max(0.35, Math.min(1, (wv.clientWidth || 600) / POKE_MIN_CSS_WIDTH)) : Math.max(0.5, Math.min(1, (wv.clientWidth || 600) / 380)) * zoomDaConta(wv); // coluna estreita: o jogo precisa de uns 380 px
+  const z = leveLigado(wv) ? zoomDaConta(wv) : Math.max(0.5, Math.min(1, (wv.clientWidth || 600) / 380)) * zoomDaConta(wv); // coluna estreita: o jogo precisa de uns 380 px
   try { if (Math.abs(wv.getZoomFactor() - z) > 0.01) wv.setZoomFactor(z); } catch { /* ainda carregando */ }
-}
-async function withDesktop(wv, fn) {
-  return comTelaDoJogo(wv, () => withDesktopNormal(wv, fn)); // modo leve: abre o jogo só pra isso; Ultra: mostra a tela só agora
-}
-async function withDesktopNormal(wv, fn) {
-  desktopUsers.set(wv, (desktopUsers.get(wv) || 0) + 1);
-  fitPokeZoom(wv);
-  await sleep(1200); // o jogo refaz o layout
-  try { return await fn(); }
-  finally {
-    desktopUsers.set(wv, desktopUsers.get(wv) - 1);
-    fitPokeZoom(wv);
-  }
 }
 function fitAllPokeZoom() { Object.values(pokeViews).forEach(fitPokeZoom); }
 window.addEventListener('resize', () => setTimeout(fitAllPokeZoom, 100));
@@ -1048,7 +985,6 @@ function addPokeAccount() {
   buildPokeHub();
   setInterval(refreshTileInfo, 15e3);
   setTimeout(refreshTileInfo, 8e3);
-  if (huntExtInfo?.error && cfg.settings.pokeAccounts.some(a => a.focus && a.focus !== 'off')) blog('Troca automática de hunt indisponível: ' + huntExtInfo.error + '.', 'err');
   renderBoostTable();
   setTimeout(() => boostCycle(), 45e3); // espera o jogo e as lives carregarem
   // com o resgate desligado, só lê os tempos que o jogo já mandou (não abre nada nem gasta pontos)

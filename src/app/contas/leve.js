@@ -1,13 +1,11 @@
 // Modo leve: a conta troca a página do jogo por uma página mínima do próprio pokeidle.io, que só mantém a conexão com o
 // servidor (poke-preload.js, leveMotor). Sem mapa, sem cena, sem a interface do jogo. A caça é feita no servidor.
-// Quando uma automação precisa da tela (a /hunt), o jogo abre só naquela conta e depois volta ao modo leve.
 const URL_JOGO = 'https://pokeidle.io/app', URL_LEVE = 'https://pokeidle.io/robots.txt';
-const leveTemp = new Set(); // contas em modo leve com o jogo aberto por um instante
 const leveDe = (a) => !!(a && a.leve);
 const contaDe = (wv) => cfg.settings.pokeAccounts.find(a => pokeViews[a.id] === wv);
-const urlDaConta = (a) => leveDe(a) && !leveTemp.has(a.id) ? URL_LEVE : URL_JOGO;
-// o jogo está fechado nesta conta agora? (as automações que usam a tela perguntam aqui)
-function leveLigado(wv) { const a = contaDe(wv); return leveDe(a) && !leveTemp.has(a.id); }
+const urlDaConta = (a) => leveDe(a) ? URL_LEVE : URL_JOGO;
+// o jogo está fechado nesta conta agora?
+const leveLigado = (wv) => leveDe(contaDe(wv));
 
 const carregadaEm = {}; // id -> quando a página carregou (recarga programada)
 async function irPara(wv, url) {
@@ -36,10 +34,6 @@ async function recriarPagina(a) {
   criarJogo(a, tile);
   if (cfg.settings.pokeMain === a.id) pokeWv = pokeViews[a.id];
   applyPokeLayout();
-}
-// depois de uma automação que abriu o jogo: quando a conta estiver livre, devolve a memória
-function enxugar(a, wv) {
-  setTimeout(() => { if (pokeViews[a.id] === wv && leveLigado(wv)) withLock(wv, async () => { if (pokeViews[a.id] === wv && leveLigado(wv)) await recriarPagina(a); }); }, 20e3);
 }
 function contaNaTela(a) {
   return janela !== 'escondida' && document.body.dataset.tela === 'contas' && (cfg.settings.pokeLayout !== 'focus' || cfg.settings.pokeSel === a.id);
@@ -81,7 +75,7 @@ async function definirLeve(id, ligar, sozinho = false) {
   a.leve = !!ligar; save(); pintarLeve(a);
   delete tileInfo[id]; // os números voltam na próxima leitura
   blog(`${a.name}: ${ligar ? 'modo leve ligado (só a conexão com o servidor)' : 'jogo aberto'}.`, '', 'conta');
-  if (!leveTemp.has(id)) { trocando.add(id); try { await (ligar ? recriarPagina(a) : irPara(wv, urlDaConta(a))); } finally { trocando.delete(id); } }
+  trocando.add(id); try { await (ligar ? recriarPagina(a) : irPara(wv, urlDaConta(a))); } finally { trocando.delete(id); }
   if (window.hubAtualizar) hubAtualizar();
   setTimeout(refreshTileInfo, 5e3);
 }
@@ -95,8 +89,8 @@ async function leveEmTodas(ligar) {
     if (!vale(a)) continue;
     if (leveDe(a) === ligar) { if (a.leveAuto) { a.leveAuto = false; save(); } continue; }
     const wv = pokeViews[a.id], trocar = () => vale(a) ? definirLeve(a.id, ligar) : null;
-    // espera a automação da conta terminar. Se ela mesma abriu o jogo por um instante, abrir é só não fechar depois
-    await (!wv || (!ligar && leveTemp.has(a.id)) ? trocar() : withLock(wv, trocar)).catch(() => {});
+    // espera o que estiver usando a conta terminar
+    await (!wv ? trocar() : withLock(wv, trocar)).catch(() => {});
     if (vale(a)) await sleep(1500); // uma conexão de cada vez
   }
   if (ultimaTodas !== n) return;
@@ -113,34 +107,11 @@ function leveRetomar() {
 function leveConferir() {
   for (const a of cfg?.settings?.pokeAccounts || []) {
     const wv = pokeViews[a.id];
-    const errada = () => { try { return pokeViews[a.id] === wv && !trocando.has(a.id) && !leveTemp.has(a.id) && !wv.isLoading() && wv.getURL().startsWith(leveDe(a) ? URL_JOGO : URL_LEVE); } catch { return false; } };
+    const errada = () => { try { return pokeViews[a.id] === wv && !trocando.has(a.id) && !wv.isLoading() && wv.getURL().startsWith(leveDe(a) ? URL_JOGO : URL_LEVE); } catch { return false; } };
     if (wv && errada()) withLock(wv, async () => { if (errada()) { trocando.add(a.id); try { await (leveDe(a) ? recriarPagina(a) : irPara(wv, URL_JOGO)); } finally { trocando.delete(a.id); } } }).catch(() => {});
   }
 }
 setInterval(leveConferir, 20e3);
-
-// abre o jogo só pra uma automação e volta. Roda dentro da trava da conta (withLock), então nada mais mexe nela.
-async function comJogoAberto(wv, fn) {
-  const a = contaDe(wv);
-  if (!a || leveTemp.has(a.id)) return fn();
-  leveTemp.add(a.id);
-  try {
-    await irPara(wv, URL_JOGO);
-    let ok = false;
-    for (let i = 0; i < 45 && !ok; i++) {
-      await sleep(2000);
-      const t = await runIn(wv, pageTileInfo, null, 8e3).catch(() => null);
-      if (t?.login || t?.outra) throw new Error('conta deslogada ou aberta em outro lugar');
-      ok = !!(t && !t.leve && t.pk);
-    }
-    if (!ok) throw new Error('o jogo não abriu a tempo');
-    await sleep(2500); // a /hunt termina de se montar
-    return await fn();
-  } finally {
-    leveTemp.delete(a.id);
-    if (leveDe(a)) { await irPara(wv, URL_LEVE); enxugar(a, wv); }
-  }
-}
 
 // o jogo pediu o desafio humano: abre o jogo de verdade pra você resolver (o app não responde nada por você)
 function leveDesafio(a) {
@@ -184,11 +155,11 @@ function leveForaDaTela(agora = Date.now()) {
     if (!wv) { delete foraDesde[a.id]; continue; }
     if (aVista(a)) {
       delete foraDesde[a.id];
-      if (a.leveAuto && !leveTemp.has(a.id)) definirLeve(a.id, false);
+      if (a.leveAuto) definirLeve(a.id, false);
       continue;
     }
     const i = tileInfo[a.id];
-    if (!cfg.settings.leveFora || leveDe(a) || a.leveVolta || leveTemp.has(a.id) || !i || i.login || i.outra || i.reconn || !i.pk) { delete foraDesde[a.id]; continue; }
+    if (!cfg.settings.leveFora || leveDe(a) || a.leveVolta || !i || i.login || i.outra || i.reconn || !i.pk) { delete foraDesde[a.id]; continue; }
     foraDesde[a.id] ||= agora;
     if (agora - foraDesde[a.id] < LEVE_FORA_MS) continue;
     delete foraDesde[a.id];

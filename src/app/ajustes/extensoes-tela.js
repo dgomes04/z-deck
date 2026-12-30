@@ -1,6 +1,6 @@
 // A extensão /hunt na tela: a página em Configurações e o passo na primeira abertura
 const EXTS = {
-  hunt: { sigla: '/hunt', cor: 'lh', nome: '/hunt for PokeIdle', faz: 'Mostra as melhores hunts por XP e ouro.', para: 'A troca automática de hunt precisa dela.' },
+  hunt: { sigla: '/hunt', cor: 'lh', nome: '/hunt for PokeIdle', faz: 'Mostra as melhores hunts por XP e ouro.', para: 'Aparece dentro do jogo, só para consulta.' },
 };
 let extInfo = null;                    // { hunt: { versao, icone, sem } } (null = não adicionada)
 const extFaz = {}, extErro = {};       // em andamento e o último erro de cada uma
@@ -40,7 +40,7 @@ async function extAdicionar(k) {
   extRecarregar(contas.filter(a => extLigada(k, a)));
 }
 async function extTirar(k) {
-  if (!await perguntar(`Remover ${EXTS[k].nome}?`, 'A troca automática de hunt para de funcionar. A extensão do seu navegador não é mexida.', 'Remover')) return;
+  if (!await perguntar(`Remover ${EXTS[k].nome}?`, 'A lista de hunts some do jogo. A extensão do seu navegador não é mexida.', 'Remover')) return;
   const usavam = cfg.settings.pokeAccounts.filter(a => extLigada(k, a));
   await window.api.extRemover(k); await depoisDaExtensao();
   blog(`${EXTS[k].nome} removida.`, '', 'sistema'); extRecarregar(usavam);

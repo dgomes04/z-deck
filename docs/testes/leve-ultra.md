@@ -2,7 +2,7 @@
 
 Situação em 25/12/2026: **corrigido**. A coluna "Antes" mostra o resultado na versão antiga.
 
-- Testes **A**: `npm test` (42 testes, uns 30 s). Passaram 9 vezes seguidas, com tempos sorteados. Na versão antiga, 27 deles falham.
+- Testes **A**: `npm test` (39 testes, uns 30 s). Passaram 9 vezes seguidas, com tempos sorteados. Na versão antiga, 27 deles falham.
 - Testes **C**: feitos na cópia do app, com páginas reais do jogo e contas deslogadas.
 - Testes **R**: faltam. Precisam das contas reais.
 
@@ -94,8 +94,6 @@ Tipo: **A** automático, com páginas simuladas. **C** cópia de teste do app. *
 
 | Teste | Passos | Esperado | Tipo |
 |---|---|---|---|
-| 4.1 | Bonito enquanto a troca de hunt usa uma conta leve | A automação termina, o jogo fica aberto e sem Ultra | A |
-| 4.2 | Bonito enquanto a automação saiu do Ultra por um instante | Não volta ao Ultra no fim | A |
 | 4.3 | Leve enquanto uma automação usa a conta | A automação termina antes de fechar a página | A |
 | 4.4 | Bonito perto da recarga programada | Depois da recarga, sem Ultra | A |
 | 4.5 | Trocar de ajuste com voto, resgate ou ovo em andamento | Nada é interrompido nem repetido | A |

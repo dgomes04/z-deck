@@ -4,24 +4,31 @@ const le = (f) => fs.readFileSync(path.join(D, f), 'utf8').replace(/\r\n/g, '\n'
 const arquivos = (d) => fs.readdirSync(path.join(D, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? arquivos(d + '/' + e.name) : /\.(js|html|css)$/.test(e.name) ? [d + '/' + e.name] : []));
 const codigo = arquivos('src').filter((f) => !f.includes('/catalogo/')).map((f) => [f, le(f)]);
 const trecho = (t, de, ate) => { const i = t.indexOf(de), j = t.indexOf(ate, i); if (i < 0 || j < 0) throw Error('não achei: ' + de); return t.slice(i, j + ate.length); };
-// Mercado: leitura, com clique. Hunt: troca liberada pela equipe do jogo, com o nível da Outland e a lista do Top Catch.
+// Mercado: leitura, com clique. hunt.select: só o botão "Voltar à hunt" do modo leve, que a pessoa clica.
 // Economia: o modo Ultra economia do próprio jogo, ligado pela pessoa
-const PODE = ['market.listar', 'market.historicoGlobal', 'hunt.select', 'outland.tier', 'topcatch.pedir', 'cliente.economia'];
+const PODE = ['market.listar', 'market.historicoGlobal', 'hunt.select', 'cliente.economia'];
 const T = {};
 T['só manda ao jogo mensagens da lista conhecida'] = () => {
   const pode = new Set(PODE), achadas = codigo.flatMap(([f, t]) => [...t.matchAll(/\bt: ?'([a-z][A-Za-z]*(?:\.[A-Za-z.]+)+)'/g)].map((m) => [m[1], f])), fora = achadas.filter(([m]) => !pode.has(m));
   if (fora.length) console.log('       ', fora.map((x) => x.join(' em ')).join(', ')); return !fora.length && achadas.some(([m]) => m === 'market.listar');
 };
 T['nada do que saiu ficou no código'] = () => {
-  const nao = /shop\.buy|chocadeira|treino\.lutar|pvp\.(info|tabela|partida)|ranking\.perfil|rotom|snipe|olccbpdjdkbfgondiiaicmlifhbcggmk|pageReadBoosts|autoRepor|reporLiga|__plLoja|pageChocar/i;
+  const nao = /shop\.buy|chocadeira|treino\.lutar|pvp\.(info|tabela|partida)|ranking\.perfil|rotom|snipe|olccbpdjdkbfgondiiaicmlifhbcggmk|pageReadBoosts|autoRepor|reporLiga|__plLoja|pageChocar|outland\.tier|topcatch\.pedir|hunt\.(auto|melhores)|pageGoHunt|huntTrySwitch|mudarHunt/i;
   const ruins = codigo.map(([f, t]) => [f, f.endsWith('main.js') ? t.replace(trecho(t, 'const APOSENTADAS', 'return c;\n}'), '') : t]).filter(([, t]) => nao.test(t)).map(([f, t]) => `${f}: ${nao.exec(t)[0]}`); if (ruins.length) console.log('       ', ruins.join(', ')); return !ruins.length;
 };
+T['trocar de hunt só acontece num clique da pessoa'] = () => { const l = codigo.flatMap(([f, t]) => t.split('\n').filter((x) => x.includes("'hunt.select'")).map((x) => [f, x.trim()])); return l.length === 1 && l[0][0].endsWith('poke-preload.js') && l[0][1].startsWith("if (q === 'hunt'"); };
 T['a página do Simulador não tem como perguntar ao jogo'] = () => { const p = trecho(le('src/pontes/ferramentas-preload.js'), "exposeInMainWorld('ZDeckPvp'", '});'); return !/pedir/.test(p) && !/pedir\(/.test(le('src/ferramentas/pvp/pvp.js')) && !le('src/principal/main.js').includes("'pvp:pedir'"); };
 // ---- configuração de quem atualiza
 const carregar = (c) => { const x = { fs: { readFileSync: () => (typeof c === 'string' ? c : JSON.stringify(c)) }, CONFIG: () => 'c', defaultConfig: () => ({ novo: true }), JSON, Array }; vm.createContext(x); vm.runInContext(trecho(le('src/principal/main.js'), 'const APOSENTADAS', 'return defaultConfig(); }\n}') + ';this.r = loadConfig();', x); return JSON.parse(JSON.stringify(x.r)); };
 T['atualizar apaga o que era das funções que saíram, e só isso'] = () => {
-  const r = carregar({ channels: [1], settings: { repor: { ligado: true }, autoOvos: true, autoUltra: true, snipe: {}, boost: { auto: true, reserva: 5 }, votoAuto: true, farmar: { twitch: true }, pokeMain: 'poke', pokeAccounts: [{ id: 'poke', name: 'A', snipe: true, leve: true, focus: 'xp' }, null] } });
-  return JSON.stringify(r) === JSON.stringify({ channels: [1], settings: { boost: { auto: true, reserva: 5 }, votoAuto: true, farmar: { twitch: true }, pokeMain: 'poke', pokeAccounts: [{ id: 'poke', name: 'A', leve: true, focus: 'xp' }, null] } });
+  const r = carregar({ channels: [1], settings: { repor: { ligado: true }, autoOvos: true, autoUltra: true, snipe: {}, boost: { auto: true, reserva: 5 }, votoAuto: true, farmar: { twitch: true }, pokeMain: 'poke', pokeAccounts: [{ id: 'poke', name: 'A', snipe: true, leve: true, focus: 'off', alvo: 'Larvitar', huntPk: 3 }, null] } });
+  return JSON.stringify(r) === JSON.stringify({ channels: [1], settings: { boost: { auto: true, reserva: 5 }, votoAuto: true, farmar: { twitch: true }, pokeMain: 'poke', pokeAccounts: [{ id: 'poke', name: 'A', leve: true }, null] } });
+};
+T['quem usava a troca de hunt: guarda só o que o aviso precisa, e uma vez'] = () => {
+  const r = carregar({ settings: { avisos: { hunt: { pc: true }, shiny: { pc: false } }, pokeAccounts: [{ id: 'poke', focus: 'xp', huntPk: 1 }, { id: 'poke-2', focus: 'pokemon', alvo: 'Larvitar' }, { id: 'poke-3', focus: 'off', alvo: 'X' }, { id: 'poke-4' }] } });
+  const certo = { avisos: { shiny: { pc: false } }, pokeAccounts: [{ id: 'poke' }, { id: 'poke-2' }, { id: 'poke-3' }, { id: 'poke-4' }], huntAviso: [{ id: 'poke', modo: 'xp' }, { id: 'poke-2', modo: 'pokemon', alvo: 'Larvitar' }] };
+  const depois = carregar(r); delete r.settings.huntAviso; // clicou em Entendi
+  return JSON.stringify(depois.settings) === JSON.stringify(certo) && !('huntAviso' in carregar(r).settings);
 };
 T['configuração vazia, sem contas ou quebrada não trava'] = () => JSON.stringify(carregar({})) === '{}' && JSON.stringify(carregar({ settings: {} })) === '{"settings":{}}' && carregar('{quebr').novo === true;
 T['limpa a extensão que saiu e não toca no resto'] = () => {
